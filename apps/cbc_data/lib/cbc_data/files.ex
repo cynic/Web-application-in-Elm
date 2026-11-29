@@ -1,0 +1,123 @@
+defmodule CbcData.Files.Storage do
+  @callback put(key :: String.t(), contents :: binary()) :: :ok | {:error, term()}
+  @callback read(key :: String.t()) :: {:ok, binary()} | {:error, term()}
+end
+
+defmodule CbcData.Files.LocalDisk do
+  @behaviour CbcData.Files.Storage
+
+  @impl true
+  def put(key, contents) do
+    path = path(key)
+    File.mkdir_p!(Path.dirname(path))
+    File.write(path, contents)
+  end
+
+  @impl true
+  def read(key) do
+    File.read(path(key))
+  end
+
+  def path(key), do: Path.join(CbcData.Files.storage_root(), key)
+end
+
+defmodule CbcData.Files do
+  @moduledoc """
+  Disk-backed file metadata and attachments.
+
+  The database stores metadata only; bytes live under `storage_root`.
+  """
+
+  alias CbcData.Audit
+  alias CbcData.Files.Attachment
+  alias CbcData.Files.LocalDisk
+  alias CbcData.Files.StoredFile
+  alias CbcData.Repo
+
+  def storage_root do
+    Application.get_env(:cbc_data, :storage_root) ||
+      Path.expand("../../priv/uploads", __DIR__)
+  end
+
+  def store(contents, filename, opts \\ []) when is_binary(contents) do
+    sha256 = :crypto.hash(:sha256, contents) |> Base.encode16(case: :lower)
+    storage_key = storage_key(sha256)
+
+    with :ok <- storage_adapter().put(storage_key, contents) do
+      attrs = %{
+        filename: filename,
+        content_type: Keyword.get(opts, :content_type),
+        byte_size: byte_size(contents),
+        sha256: sha256,
+        storage_key: storage_key,
+        kind: Keyword.get(opts, :kind, "other")
+      }
+
+      case Repo.get_by(StoredFile, storage_key: storage_key) do
+        %StoredFile{} = existing ->
+          {:ok, existing}
+
+        nil ->
+          insert_stored_file(attrs, Keyword.get(opts, :audit, %{}))
+      end
+    end
+  end
+
+  def read(%StoredFile{storage_key: key}), do: storage_adapter().read(key)
+  def read(key) when is_binary(key), do: storage_adapter().read(key)
+
+  def attach(%StoredFile{} = file, owner, kind, position \\ 0, audit \\ %{}) do
+    attrs =
+      owner
+      |> Map.new()
+      |> Map.merge(%{
+        stored_file_id: file.id,
+        kind: kind,
+        position: position
+      })
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.insert(:attachment, Attachment.changeset(%Attachment{}, attrs))
+    |> Audit.multi(
+      :attachment,
+      audit
+      |> Map.put_new(:source, "web")
+      |> Map.put_new(:action, "insert")
+      |> Map.put(:entity_type, "attachment")
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{attachment: attachment}} -> {:ok, attachment}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  defp insert_stored_file(attrs, audit) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.insert(:stored_file, StoredFile.changeset(%StoredFile{}, attrs))
+    |> Audit.multi(
+      :stored_file,
+      audit
+      |> Map.put_new(:source, "web")
+      |> Map.put_new(:action, "insert")
+      |> Map.put(:entity_type, "stored_file")
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{stored_file: file}} -> {:ok, file}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  defp storage_adapter do
+    Application.get_env(:cbc_data, :storage_adapter, LocalDisk)
+  end
+
+  defp storage_key(sha256) do
+    Path.join([
+      String.slice(sha256, 0, 2),
+      String.slice(sha256, 2, 2),
+      sha256
+    ])
+  end
+end

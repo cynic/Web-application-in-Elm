@@ -1,17 +1,15 @@
 import Config
 
-# Configure your database
-#
-# The MIX_TEST_PARTITION environment variable can be used
-# to provide built-in test partitioning in CI environment.
-# Run `mix help test` for more information.
-# config :fluffy, Fluffy.Repo,
-#   username: "postgres",
-#   password: "postgres",
-#   hostname: "localhost",
-#   database: "fluffy_test#{System.get_env("MIX_TEST_PARTITION")}",
-#   pool: Ecto.Adapters.SQL.Sandbox,
-#   pool_size: System.schedulers_online() * 2
+# Configure the database
+config :cbc_data, CbcData.Repo,
+  url:
+    System.get_env("TEST_DATABASE_URL") ||
+      "postgres://localhost:5433/cbc_test#{System.get_env("MIX_TEST_PARTITION")}",
+  pool: Ecto.Adapters.SQL.Sandbox,
+  pool_size: System.schedulers_online() * 2,
+  types: CbcData.PostgresTypes
+
+config :cbc_data, storage_root: Path.expand("../tmp/test_uploads", __DIR__)
 
 # Do not start OIDC discovery workers during tests. The callback logic is
 # tested with a fabricated Ueberauth.Auth struct instead of a live provider.

@@ -1,5 +1,9 @@
 import Config
 
+config :cbc_data, CbcData.Repo,
+  url: System.get_env("DATABASE_URL") || "postgres://localhost:5433/cbc_dev",
+  pool_size: 10,
+  types: CbcData.PostgresTypes
 
 # Configure mail server
 config :fluffy_web, Fluffy.Mailer,
@@ -8,6 +12,7 @@ config :fluffy_web, Fluffy.Mailer,
   port: 1025,
   tls: :never,
   auth: :never
+
 # For development, we disable any cache and enable
 # debugging and code reloading.
 #
@@ -25,7 +30,11 @@ config :fluffy_web, FluffyWeb.Endpoint,
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:fluffy_web, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:fluffy_web, ~w(--watch)]},
-    node: ["./build.js", "--watch", cd: Path.expand("../apps/fluffy_web/assets/frontend", __DIR__)]
+    node: [
+      "./build.js",
+      "--watch",
+      cd: Path.expand("../apps/fluffy_web/assets/frontend", __DIR__)
+    ]
   ]
 
 # ## SSL Support

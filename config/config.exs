@@ -26,6 +26,11 @@ config :fluffy_web,
   # ecto_repos: [Fluffy.Repo],
   generators: [context_app: :fluffy]
 
+config :cbc_data,
+  ecto_repos: [CbcData.Repo]
+
+config :geo_postgis, json_library: Jason
+
 # Google is configured as an OpenID Connect provider. Client credentials and
 # the redirect URI are supplied at runtime in config/runtime.exs.
 config :ueberauth_oidcc, :issuers, [
@@ -38,19 +43,21 @@ config :ueberauth_oidcc, :issuers, [
 config :ueberauth, Ueberauth,
   providers: [
     google:
-      {Ueberauth.Strategy.Oidcc,
-       issuer: :google,
-       # Google expands the short `profile` and `email` aliases into these
-       # canonical URI scopes. Requesting the URIs keeps validate_scopes strict.
-       scopes: [
-         "openid",
-         "https://www.googleapis.com/auth/userinfo.profile",
-         "https://www.googleapis.com/auth/userinfo.email"
-       ],
-       userinfo: true,
-       validate_scopes: true,
-       callback_path: "/auth/google/callback",
-       uid_field: "email"}
+      {
+        Ueberauth.Strategy.Oidcc,
+        # Google expands the short `profile` and `email` aliases into these
+        # canonical URI scopes. Requesting the URIs keeps validate_scopes strict.
+        issuer: :google,
+        scopes: [
+          "openid",
+          "https://www.googleapis.com/auth/userinfo.profile",
+          "https://www.googleapis.com/auth/userinfo.email"
+        ],
+        userinfo: true,
+        validate_scopes: true,
+        callback_path: "/auth/google/callback",
+        uid_field: "email"
+      }
   ]
 
 # Configures the endpoint

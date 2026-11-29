@@ -34,3 +34,4 @@ apps/fluffy_web/assets/js/*.js
 .devenv
 .formatter.exs
 .env
+apps/cbc_data/priv/uploads/

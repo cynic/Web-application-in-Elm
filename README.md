@@ -58,3 +58,12 @@ another local instance:
 ```sh
 psql -p 5433 -d cbc_dev
 ```
+
+The canonical Ecto application is `apps/cbc_data`. Set it up with:
+
+```sh
+secretspec run -- mix ecto.setup -r CbcData.Repo
+```
+
+See `apps/cbc_data/README.md` for the schema, temporal geography, audit, and
+file-storage notes.
