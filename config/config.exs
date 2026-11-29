@@ -40,7 +40,13 @@ config :ueberauth, Ueberauth,
     google:
       {Ueberauth.Strategy.Oidcc,
        issuer: :google,
-       scopes: ["openid", "profile", "email"],
+       # Google expands the short `profile` and `email` aliases into these
+       # canonical URI scopes. Requesting the URIs keeps validate_scopes strict.
+       scopes: [
+         "openid",
+         "https://www.googleapis.com/auth/userinfo.profile",
+         "https://www.googleapis.com/auth/userinfo.email"
+       ],
        userinfo: true,
        validate_scopes: true,
        callback_path: "/auth/google/callback",
