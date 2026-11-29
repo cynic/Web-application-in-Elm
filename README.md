@@ -11,7 +11,7 @@ The environment is provided by [devenv](https://devenv.sh/) and includes:
 - PostgreSQL 18 with PostGIS on port 5433
 - MongoDB on port 27017 (legacy application only; to be removed)
 - Elixir 1.20.5 on Erlang/OTP 28
-- Node.js 22
+- Node.js 26 (LTS)
 - Elm
 
 ### First-time setup
