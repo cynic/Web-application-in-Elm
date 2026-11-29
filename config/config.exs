@@ -26,6 +26,27 @@ config :fluffy_web,
   # ecto_repos: [Fluffy.Repo],
   generators: [context_app: :fluffy]
 
+# Google is configured as an OpenID Connect provider. Client credentials and
+# the redirect URI are supplied at runtime in config/runtime.exs.
+config :ueberauth_oidcc, :issuers, [
+  %{
+    name: :google,
+    issuer: "https://accounts.google.com"
+  }
+]
+
+config :ueberauth, Ueberauth,
+  providers: [
+    google:
+      {Ueberauth.Strategy.Oidcc,
+       issuer: :google,
+       scopes: ["openid", "profile", "email"],
+       userinfo: true,
+       validate_scopes: true,
+       callback_path: "/auth/google/callback",
+       uid_field: "email"}
+  ]
+
 # Configures the endpoint
 config :fluffy_web, FluffyWeb.Endpoint,
   url: [host: "localhost"],

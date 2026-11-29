@@ -13,6 +13,10 @@ import Config
 #   pool: Ecto.Adapters.SQL.Sandbox,
 #   pool_size: System.schedulers_online() * 2
 
+# Do not start OIDC discovery workers during tests. The callback logic is
+# tested with a fabricated Ueberauth.Auth struct instead of a live provider.
+config :ueberauth_oidcc, :issuers, []
+
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :fluffy_web, FluffyWeb.Endpoint,
@@ -24,8 +28,7 @@ config :fluffy_web, FluffyWeb.Endpoint,
 config :logger, level: :warning
 
 # In test we don't send emails
-config :fluffy_web, FluffyWeb.Mailer,
-  adapter: Swoosh.Adapters.Test
+config :fluffy_web, FluffyWeb.Mailer, adapter: Swoosh.Adapters.Test
 
 # Disable swoosh api client as it is only required for production adapters
 config :swoosh, :api_client, false

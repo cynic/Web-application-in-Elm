@@ -588,7 +588,7 @@ defmodule FluffyWeb.MongoDBController do
 
             editing = params["edit"] == "true"
 
-            oauth_url = ElixirAuthGoogle.generate_oauth_url(FluffyWeb.Endpoint.url())
+            oauth_url = "/auth/google"
 
             redirect_path =
               conn.request_path <>

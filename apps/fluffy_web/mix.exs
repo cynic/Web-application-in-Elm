@@ -71,10 +71,13 @@ defmodule FluffyWeb.MixProject do
       {:swoosh, "~> 1.30"},
       {:gen_smtp, "~> 1.2"},
       {:dotenvy, "~> 0.8"},
-      {:hackney, "~> 1.8"},
-      {:sentry, "~> 10.2"},
+      {:sentry, "~> 14.1"},
       {:req, "~> 0.7"},
-      {:nimble_csv, "~> 1.2"}
+      {:nimble_csv, "~> 1.2"},
+      {:ueberauth, "~> 0.11"},
+      {:ueberauth_oidcc, "~> 0.5"},
+      {:oidcc, "~> 3.9"},
+      {:jose, "~> 1.11"}
     ]
   end
 

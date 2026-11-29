@@ -19,7 +19,8 @@ The environment is provided by [devenv](https://devenv.sh/) and includes:
 
 ```sh
 cp .env.example .env
-# Edit .env: replace YOUR_USER and fill in the Google OAuth credentials.
+# Edit .env: replace YOUR_USER and fill in the Google OAuth client ID, secret,
+# and redirect URI. The redirect URI must match the Google console entry.
 devenv shell
 mix deps.get
 mix assets.setup
@@ -37,6 +38,8 @@ available at <http://localhost:4000>.
 PostgreSQL and MongoDB must be running before `mix test`, because the legacy
 application still starts its MongoDB client. Start them in the background with
 `devenv up -d`, or run `devenv up` in another terminal.
+
+The local OAuth callback is `http://localhost:4000/auth/google/callback`.
 
 Secrets are managed by [SecretSpec](https://secretspec.dev/). The tracked
 `secretspec.toml` declares the secrets the application needs; `.env` is

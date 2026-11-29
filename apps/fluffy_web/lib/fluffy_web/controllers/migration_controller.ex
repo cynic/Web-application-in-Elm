@@ -208,7 +208,7 @@ defmodule FluffyWeb.MigrationController do
       drive_connected: DriveAuth.connected?(get_session(conn, :drive_migration_token_id), admin_email(conn)),
       profile: get_session(conn, :profile),
       role: get_session(conn, :role),
-      oauth_url: ElixirAuthGoogle.generate_oauth_url(FluffyWeb.Endpoint.url())
+      oauth_url: "/auth/google"
     ]
   end
 end

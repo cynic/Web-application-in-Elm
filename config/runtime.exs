@@ -4,7 +4,8 @@ if Code.ensure_loaded?(Dotenvy) and File.exists?(".env") do
   Dotenvy.source!(".env")
 end
 
-mongodb_url = System.get_env("MONGODB_URL") ||
+mongodb_url =
+  System.get_env("MONGODB_URL") ||
     raise """
     environment variable MONGODB_URL is missing.
     """
@@ -14,9 +15,13 @@ config :water_weeds, :mongodb_driver,
   url: mongodb_url,
   pool_size: 5
 
-config :elixir_auth_google,
-  client_id: System.fetch_env!("GOOGLE_CLIENT_ID"),
-  client_secret: System.fetch_env!("GOOGLE_CLIENT_SECRET")
+# Sensitive values stay out of compile-time configuration.
+config :ueberauth_oidcc, :providers,
+  google: [
+    client_id: System.fetch_env!("GOOGLE_CLIENT_ID"),
+    client_secret: System.fetch_env!("GOOGLE_CLIENT_SECRET"),
+    redirect_uri: System.fetch_env!("GOOGLE_REDIRECT_URI")
+  ]
 
 if System.get_env("PHX_SERVER") do
   config :fluffy_web, FluffyWeb.Endpoint, server: true

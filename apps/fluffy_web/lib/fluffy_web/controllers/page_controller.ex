@@ -12,7 +12,7 @@ defmodule FluffyWeb.PageController do
       js_file: conn.private[:javascript],
       is_admin: get_session(conn, :role) == "admin",
       profile: get_session(conn, :profile),
-      oauth_url: ElixirAuthGoogle.generate_oauth_url(conn)
+      oauth_url: "/auth/google"
     )
   end
 
@@ -223,12 +223,9 @@ defmodule FluffyWeb.PageController do
   end
 
   def index(conn, _params) do
-    base_url = FluffyWeb.Endpoint.url()
-    oauth_google_url = ElixirAuthGoogle.generate_oauth_url(base_url)
-
     render(conn, :home,
       layout: false,
-      oauth_google_url: oauth_google_url,
+      oauth_google_url: "/auth/google",
       js_file: conn.private[:javascript]
     )
   end
