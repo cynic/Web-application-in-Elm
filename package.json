@@ -1,13 +1,10 @@
 {
   "devDependencies": {
-    "concurrently": "^8.2.1",
-    "elm": "^0.19.1-5",
-    "elm-test": "^0.19.1-revision12",
-    "elm-watch": "^1.1.2",
-    "nodemon": "^3.0.1",
-    "serve": "^14.2.0"
+    "elm": "^0.19.1-6",
+    "esbuild-plugin-elm": "^0.0.12"
   },
-  "scripts": {
-    "start": "npx elm-watch hot"
+  "dependencies": {
+    "apexcharts": "^3.54.0",
+    "topbar": "^3.0.0"
   }
 }

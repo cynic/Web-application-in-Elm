@@ -1,0 +1,97 @@
+<div class="migration-page site-content-width">
+  <div class="migration-header">
+    <h1>CBC Data Migration</h1>
+
+    <p>
+      Import results for <strong><%= @filename %></strong>
+    </p>
+  </div>
+
+  <div class="migration-status migration-status-success">
+    <h2>✓ Migration completed successfully</h2>
+
+    <p>
+      The validated workbook data has been processed by FluffyWeb.
+    </p>
+  </div>
+
+  <div class="migration-summary">
+    <div class="migration-summary-item">
+      <span class="migration-summary-number">
+        <%= @result.total_processed %>
+      </span>
+
+      <span class="migration-summary-label">
+        Records processed
+      </span>
+    </div>
+
+    <div class="migration-summary-item">
+      <span class="migration-summary-number">
+        <%= length(@result.imported) %>
+      </span>
+
+      <span class="migration-summary-label">
+        Collections processed
+      </span>
+    </div>
+  </div>
+
+  <%= if Map.has_key?(@result, :photos) do %>
+    <div class="migration-status">
+      <h2>Historical photographs</h2>
+      <p>Drive-linked records: <%= @result.photos.linked_records %></p>
+      <p>New GridFS uploads: <%= @result.photos.imported %></p>
+      <p>Existing GridFS files reused: <%= @result.photos.reused %></p>
+      <p>Windows paths or unresolved references: <%= @result.photos.unresolved %></p>
+      <p>Download or storage failures: <%= @result.photos.failed %></p>
+      <%= if @result.photos.errors != [] do %>
+        <details>
+          <summary>Review photograph failures</summary>
+          <ul>
+            <%= for failure <- @result.photos.errors do %>
+              <li>SurveyImageID <%= failure.surveyImageId %>: <%= inspect(failure.reason) %></li>
+            <% end %>
+          </ul>
+        </details>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="migration-table-wrapper">
+    <table class="migration-table">
+      <thead>
+        <tr>
+          <th>Sheet</th>
+          <th>Collection</th>
+          <th>Records Processed</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <%= for item <- @result.imported do %>
+          <tr>
+            <td><%= item.sheet %></td>
+            <td><%= item.collection %></td>
+            <td><%= item.processed_count %></td>
+            <td>
+              <span class="migration-valid">
+                ✓ Imported
+              </span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="migration-actions">
+    <a
+      href={~p"/admin/migration"}
+      class="migration-primary-button"
+    >
+      Migrate Another Workbook
+    </a>
+  </div>
+</div>

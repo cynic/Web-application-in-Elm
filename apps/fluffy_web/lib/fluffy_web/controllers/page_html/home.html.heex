@@ -1,0 +1,54 @@
+<%= if Map.has_key?(assigns, :extra_prepend) do %>
+  <div style="margin: 1rem 0; padding: 1rem; border: 1px solid #4caf50; border-radius: 8px; background-color: #e8f5e9; color: #2e7d32;">
+    <%= raw(@extra_prepend) %>
+  </div>
+<% end %>
+
+<% IO.inspect(@profile, label: "Profile Data") %>
+
+<div id="myapp"></div>
+<script type="module">
+  <%= raw "import { start_elm } from \"/js/" <> @js_file <> ".js\";" %>
+  const params = new URLSearchParams(window.location.search);
+  const collection = params.get("collection");
+  
+  const flags = {
+    baseUrl: window.location.origin,
+    csrfToken: document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+    collection: collection || ""
+  };
+  function validateFlags(flags) {
+    if (!flags) return "Flags are missing";
+
+    if (typeof flags.baseUrl !== "string") {
+      return "baseUrl must be a string";
+    }
+
+    if (typeof flags.csrfToken !== "string") {
+      return "csrfToken must be a string";
+    }
+
+    if (typeof flags.collection !== "string") {
+      return "collection must be a string";
+      }
+
+    return null;
+  }
+
+  const error = validateFlags(flags);
+
+  let app = null;
+
+  if (error) {
+    console.error("Invalid flags:", error, flags);
+    document.getElementById("myapp").innerHTML =
+      "<p style='color:red;'>Application failed to load. Check console.</p>";
+  } else {
+    if ("<%= @js_file %>" === "csvupload" && !collection) {
+      document.getElementById("myapp").innerHTML =
+        "<p style='color:red; text-align:center; margin-top:20px;'>No collection selected. Please go back and choose where to upload.</p>";
+    } else {
+    app = start_elm(flags);
+  }
+}
+</script>

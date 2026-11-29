@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <title>Center for Biological Control Data Portal</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link phx-track-static rel="stylesheet" href={~p"/assets/app.css"} />
+    <link rel="icon" type="image/svg" href={~p"/images/logo.svg"}>
+    <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.8.0/dist/leaflet.css"
+      integrity="sha512-hoalWLoI8r4UszCkZ5kL8vayOGVae1oxXe/2A4AO6J9+580uKHDO3JdHb7NzwwzK5xr/Fs0W40kiNHxM9vyTtQ=="
+      crossorigin=""
+    />
+    <script
+      src="https://unpkg.com/leaflet@1.8.0/dist/leaflet.js"
+      integrity="sha512-BB3hKbKWOc9Ez/TAwyWxNXeoV9c1v6FIeYiBieIWkpLjauysF18NzgR1MBNBXf8/KABdlkX68nAhlwcDFLGPCQ=="
+      crossorigin="">
+    </script>
+  </head>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const button = document.getElementById("mobile-menu-button");
+      const navigation = document.getElementById("mobile-navigation");
+
+      if (!button || !navigation) return;
+
+      button.addEventListener("click", function () {
+        const isOpen = navigation.classList.toggle("mobile-menu-open");
+
+        button.setAttribute("aria-expanded", String(isOpen));
+        button.setAttribute(
+          "aria-label",
+          isOpen ? "Close navigation menu" : "Open navigation menu"
+        );
+
+        const icon = button.querySelector("i");
+
+        if (icon) {
+          icon.classList.toggle("fa-bars", !isOpen);
+          icon.classList.toggle("fa-times", isOpen);
+        }
+      });
+    });
+  </script>
+
+  <body class="site-body">
+  <div
+    id="loading-overlay"
+    class="loading-overlay"
+    aria-hidden="true"
+    aria-live="polite"
+  >
+    <div class="loading-overlay-content">
+      <div class="loading-spinner" aria-hidden="true"></div>
+
+      <p id="loading-message" class="loading-message">
+        Processing…
+      </p>
+    </div>
+  </div>
+
+  <!-- Navbar -->
+    <header class="site-header">
+      <nav class="site-navbar site-content-width">
+        <div class="brand-container">
+          <img src="/images/images.png" alt="Logo" class="logo" />
+          <div class="brand-title">CBC</div>
+        </div>
+
+        <div class="nav-right">
+          <ul class="nav-items">
+            <li>
+              <a href="/home" class="nav-link">HOME</a>
+            </li>
+
+            <li class="group">
+              <span class="nav-link nav-dropdown-trigger">DATA</span>
+              <ul class="dropdown">
+                <li><a href="/combined" class="dropdown-link">Survey Data</a></li>
+                <li><a href="/publish" class="dropdown-link">Resources</a></li>
+              </ul>
+            </li>
+
+            <li class="group">
+              <a href="/records" class="nav-link">RECORDS</a>
+            </li>
+
+            <li>
+              <a href="/contact" class="nav-link">CONTACT</a>
+            </li>
+
+            <li>
+              <a href="/help" class="nav-link">HELP</a>
+            </li>
+          </ul>
+
+          <div class="auth-links">
+            <%= if assigns[:profile] do %>
+              <.profile name={@profile.given_name} picture={@profile.picture} />
+            <% else %>
+              <.login_link oauth_url={assigns[:oauth_url] || "#"} />
+            <% end %>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <%= if Phoenix.Flash.get(@flash, :error) do %>
+      <div id="login-popup" class="login-popup">
+        <span>
+          <%= Phoenix.Flash.get(@flash, :error) %>
+        </span>
+
+        <a href={assigns[:oauth_url] || "#"} class="login-popup-link">
+          Login
+        </a>
+      </div>
+    <% end %>
+
+    <main class="site-main">
+      <%= @inner_content %>
+    </main>
+
+    <footer class="footer">
+      <div class="site-content-width">
+        <div class="footer-content">
+          <div class="footer-section">
+            <h3 class="footer-title">CBC</h3>
+            <p class="footer-text">
+              Enhancing access to biological control data
+            </p>
+          </div>
+          <div class="footer-section">
+            <h3 class="footer-title">Quick Links</h3>
+            <ul>
+              <li><a href="#" class="footer-link">Privacy Policy</a></li>
+              <li><a href="#" class="footer-link">Terms of Service</a></li>
+              <li><a href="/contact" class="footer-link">Contact Us</a></li>
+            </ul>
+          </div>
+          <div class="footer-section">
+            <h3 class="footer-title">Connect With Us</h3>
+            <div class="social-icons">
+              <a href="/api/facebook"
+                class="fa fa-facebook"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CBC on Facebook"
+                title="Facebook"></a>
+
+              <a href="/api/x"
+                class="fa fa-twitter"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CBC on X"
+                title="X"></a>
+
+              <a href="/api/instagram"
+                class="fa fa-instagram"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CBC on Instagram"
+                title="Instagram"></a>
+
+              <a href="/api/linkedIn"
+                class="fa fa-linkedin"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="CBC on LinkedIn"
+                title="LinkedIn"></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-credits">
+        <p>© 2025 Center for Biological Control. All rights reserved.</p>
+      </div>
+    </footer>
+  </body>
+</html>
