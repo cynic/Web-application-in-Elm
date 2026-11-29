@@ -63,6 +63,16 @@ defmodule CbcData.Files do
     end
   end
 
+  def get(id) when is_integer(id), do: Repo.get(StoredFile, id)
+
+  def get(id) when is_binary(id),
+    do:
+      Integer.parse(id)
+      |> then(fn
+        {id, ""} -> get(id)
+        _ -> nil
+      end)
+
   def read(%StoredFile{storage_key: key}), do: storage_adapter().read(key)
   def read(key) when is_binary(key), do: storage_adapter().read(key)
 

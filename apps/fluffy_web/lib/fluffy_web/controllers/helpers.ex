@@ -1,4 +1,3 @@
-
 defmodule FluffyWeb.ControllerHelpers do
   @moduledoc """
   Shared validation and data-transformation helpers used by FluffyWeb controllers.
@@ -54,6 +53,40 @@ defmodule FluffyWeb.ControllerHelpers do
   def valid_date?(_), do: false
 
   @doc """
+  Converts a list of compatibility documents into CSV.
+  """
+  def documents_to_csv([]), do: ""
+
+  def documents_to_csv(documents) when is_list(documents) do
+    headers =
+      documents
+      |> Enum.flat_map(&Map.keys/1)
+      |> Enum.uniq()
+      |> Enum.reject(&(&1 in ["_id", "date_dt", "photos", "publications"]))
+
+    rows =
+      Enum.map(documents, fn document ->
+        Enum.map(headers, fn header ->
+          document
+          |> Map.get(header)
+          |> csv_value()
+        end)
+      end)
+
+    [headers | rows]
+    |> NimbleCSV.RFC4180.dump_to_iodata()
+    |> IO.iodata_to_binary()
+  end
+
+  defp csv_value(nil), do: ""
+  defp csv_value(%Date{} = date), do: Date.to_iso8601(date)
+  defp csv_value(%DateTime{} = datetime), do: DateTime.to_iso8601(datetime)
+  defp csv_value(%NaiveDateTime{} = datetime), do: NaiveDateTime.to_iso8601(datetime)
+  defp csv_value(map) when is_map(map), do: Jason.encode!(map)
+  defp csv_value(list) when is_list(list), do: Enum.map_join(list, "; ", &csv_value/1)
+  defp csv_value(value), do: to_string(value)
+
+  @doc """
   Converts a MongoDB document's `_id` into a JSON-friendly `id` string.
   """
   def normalize_mongo_id(doc) do
@@ -64,7 +97,7 @@ defmodule FluffyWeb.ControllerHelpers do
     |> Map.delete("_id")
   end
 
-   @doc """
+  @doc """
   Converts an external field name into the camelCase naming used by FluffyWeb.
   """
   defdelegate to_camel_case(key), to: DataNormalizer
@@ -150,7 +183,6 @@ defmodule FluffyWeb.ControllerHelpers do
         end
     end
   end
-
 
   defp blank_date?(nil), do: true
   defp blank_date?(value) when is_binary(value), do: String.trim(value) == ""

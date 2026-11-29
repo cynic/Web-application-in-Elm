@@ -1,5 +1,6 @@
 defmodule FluffyWeb.MongoDBController do
   require Logger
+  alias CbcData.Compat
   alias FluffyWeb.ControllerHelpers
   alias WaterWeeds.MongoDBClient
   alias WaterWeeds.DataNormalizer
@@ -65,7 +66,6 @@ defmodule FluffyWeb.MongoDBController do
     |> json(%{error: "You are not authorized to access this collection"})
   end
 
-
   @protected_fields ~w(
     _id id collection
     userLogin
@@ -99,11 +99,12 @@ defmodule FluffyWeb.MongoDBController do
             {:error, reason} ->
               {:halt, {:error, {field, reason}}}
           end
+
         :error ->
           if collection in ["Surveys", "Locations"] and
-              field in ["latitude", "longitude"] and
-              is_binary(submitted) and
-              String.trim(submitted) != "" do
+               field in ["latitude", "longitude"] and
+               is_binary(submitted) and
+               String.trim(submitted) != "" do
             {:cont, {:ok, Map.put(changes, field, submitted)}}
           else
             # Ignore arbitrary new fields and blank coordinate inputs.
@@ -114,18 +115,18 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(field, value, _old)
-      when field in ["date", "year"] and
+       when field in ["date", "year"] and
               is_binary(value) and value == "" do
     {:ok, ""}
   end
 
   defp cast_edit_value(field, value, _old)
-    when field in ["latitude", "longitude"] and is_binary(value) do
-      {:ok, String.trim(value)}
+       when field in ["latitude", "longitude"] and is_binary(value) do
+    {:ok, String.trim(value)}
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_boolean(old) do
+       when is_binary(value) and is_boolean(old) do
     case value do
       "true" -> {:ok, true}
       "false" -> {:ok, false}
@@ -134,7 +135,7 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_integer(old) do
+       when is_binary(value) and is_integer(old) do
     case Integer.parse(String.trim(value)) do
       {number, ""} -> {:ok, number}
       _ -> {:error, :invalid_integer}
@@ -142,7 +143,7 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_list(old) do
+       when is_binary(value) and is_list(old) do
     case Jason.decode(value) do
       {:ok, decoded} when is_list(decoded) ->
         {:ok, decoded}
@@ -153,7 +154,7 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_float(old) do
+       when is_binary(value) and is_float(old) do
     case Float.parse(String.trim(value)) do
       {number, ""} -> {:ok, number}
       _ -> {:error, :invalid_number}
@@ -161,7 +162,7 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_map(old) do
+       when is_binary(value) and is_map(old) do
     case Jason.decode(value) do
       {:ok, decoded} when is_map(decoded) -> {:ok, decoded}
       _ -> {:error, :invalid_json}
@@ -169,7 +170,7 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_list(old) do
+       when is_binary(value) and is_list(old) do
     # Only simple string lists can safely use the
     # comma-separated textarea in the existing form.
     if Enum.all?(old, &is_binary/1) do
@@ -180,7 +181,7 @@ defmodule FluffyWeb.MongoDBController do
           value
           |> String.split(",")
           |> Enum.map(&String.trim/1)
-      end
+        end
 
       {:ok, parsed}
     else
@@ -197,7 +198,7 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp cast_edit_value(_field, value, old)
-      when is_binary(value) and is_binary(old) do
+       when is_binary(value) and is_binary(old) do
     {:ok, value}
   end
 
@@ -211,7 +212,7 @@ defmodule FluffyWeb.MongoDBController do
 
   defp normalize_edit_changes(changes, existing) do
     with {:ok, located} <- normalize_edit_coordinates(changes, existing),
-       {:ok, dated, unset_fields} <- normalize_edit_date(located, existing) do
+         {:ok, dated, unset_fields} <- normalize_edit_date(located, existing) do
       # Normalisation can produce an equivalent value.
       # Remove those from the actual change set.
       actual_changes =
@@ -309,17 +310,15 @@ defmodule FluffyWeb.MongoDBController do
 
   defp uploaded_files(_), do: []
 
-
   defp prepare_survey_attachments(params) do
     photos = uploaded_files(Map.get(params, "photos"))
     publications = uploaded_files(Map.get(params, "publications"))
 
     with :ok <- validate_uploads(photos, :photo),
-        :ok <- validate_uploads(publications, :publication) do
+         :ok <- validate_uploads(publications, :publication) do
       {:ok, photos, publications}
     end
   end
-
 
   defp validate_uploads(uploads, type) do
     Enum.reduce_while(uploads, :ok, fn
@@ -334,7 +333,6 @@ defmodule FluffyWeb.MongoDBController do
     end)
   end
 
-
   defp validate_upload(%Plug.Upload{} = upload, type) do
     allowed_types =
       case type do
@@ -346,9 +344,9 @@ defmodule FluffyWeb.MongoDBController do
       end
 
     with true <- upload.content_type in allowed_types,
-        {:ok, %{size: size}} <- File.stat(upload.path),
-        true <- size > 0,
-        {:ok, file} <- File.open(upload.path, [:read, :binary]) do
+         {:ok, %{size: size}} <- File.stat(upload.path),
+         true <- size > 0,
+         {:ok, file} <- File.open(upload.path, [:read, :binary]) do
       header = IO.binread(file, 16)
       File.close(file)
 
@@ -362,7 +360,6 @@ defmodule FluffyWeb.MongoDBController do
       {:error, reason} -> {:error, reason}
     end
   end
-
 
   defp valid_file_signature?(<<"%PDF-", _::binary>>, :publication),
     do: true
@@ -384,19 +381,17 @@ defmodule FluffyWeb.MongoDBController do
 
   defp valid_file_signature?(_, _), do: false
 
-
   defp upload_survey_attachments(photos, publications) do
     with {:ok, photo_ids} <- upload_files(photos, :photo),
-        {:ok, publication_ids} <- upload_files(publications, :publication) do
+         {:ok, publication_ids} <- upload_files(publications, :publication) do
       {:ok, photo_ids, publication_ids}
     end
   end
 
-
   defp upload_files(uploads, type) do
     Enum.reduce_while(uploads, {:ok, []}, fn upload, {:ok, ids} ->
       with {:ok, binary_data} <- File.read(upload.path),
-          {:ok, file_id} <- store_attachment(upload, binary_data, type) do
+           {:ok, file_id} <- store_attachment(upload, binary_data, type) do
         {:cont, {:ok, [BSON.ObjectId.encode!(file_id) | ids]}}
       else
         {:error, reason} ->
@@ -409,7 +404,6 @@ defmodule FluffyWeb.MongoDBController do
     end
   end
 
-
   defp store_attachment(upload, binary_data, :photo) do
     MongoDBClient.upload_image(
       upload.filename,
@@ -417,7 +411,6 @@ defmodule FluffyWeb.MongoDBController do
       %{content_type: upload.content_type}
     )
   end
-
 
   defp store_attachment(upload, binary_data, :publication) do
     MongoDBClient.upload_file(
@@ -429,7 +422,6 @@ defmodule FluffyWeb.MongoDBController do
       }
     )
   end
-
 
   defp append_attachment_ids(changes, existing, field, new_ids) do
     if new_ids == [] do
@@ -457,12 +449,18 @@ defmodule FluffyWeb.MongoDBController do
     # Ensure only allowed collections are queried
     case validate_collection_access(conn, collection) do
       :ok ->
-          documents = MongoDBClient.get_all_documents(collection)
-          isAdmin = get_session(conn, :role) == "admin"
+        documents =
+          if FluffyWeb.DataBackend.sql?() do
+            Compat.list(collection)
+          else
+            MongoDBClient.get_all_documents(collection)
+          end
 
-          conn
-          |> put_status(:ok)
-          |> json(%{isAdmin: isAdmin, documents: documents})
+        isAdmin = get_session(conn, :role) == "admin"
+
+        conn
+        |> put_status(:ok)
+        |> json(%{isAdmin: isAdmin, documents: documents})
 
       {:error, reason} ->
         collection_access_error(conn, reason)
@@ -479,22 +477,26 @@ defmodule FluffyWeb.MongoDBController do
     collection = Map.get(params, "collection", "Surveys")
 
     case validate_collection_access(conn, collection) do
-    :ok ->
-      documents =
-        if String.trim(search_text) == "" do
-          MongoDBClient.get_all_documents(collection)
-        else
-          MongoDBClient.search_documents_by_text(collection, search_text)
-        end
+      :ok ->
+        documents =
+          if FluffyWeb.DataBackend.sql?() do
+            Compat.search(collection, search_text)
+          else
+            if String.trim(search_text) == "" do
+              MongoDBClient.get_all_documents(collection)
+            else
+              MongoDBClient.search_documents_by_text(collection, search_text)
+            end
+          end
 
-      isAdmin = get_session(conn, :role) == "admin"
+        isAdmin = get_session(conn, :role) == "admin"
 
-      conn
-      |> put_status(:ok)
-      |> json(%{
-        isAdmin: isAdmin,
-        documents: documents
-      })
+        conn
+        |> put_status(:ok)
+        |> json(%{
+          isAdmin: isAdmin,
+          documents: documents
+        })
 
       {:error, reason} ->
         collection_access_error(conn, reason)
@@ -507,24 +509,35 @@ defmodule FluffyWeb.MongoDBController do
 
     case validate_collection_access(conn, collection) do
       :ok ->
-      with {:ok, bson_id} <- BSON.ObjectId.decode(id),
-          doc when not is_nil(doc) <- MongoDBClient.get_document_by_id(collection, bson_id) do
-        normalized = ControllerHelpers.normalize_mongo_id(doc)
-        json(conn, normalized)
-      else
-        {:error, _} ->
-          conn
-          |> put_status(:bad_request)
-          |> json(%{error: "Invalid document ID"})
-
-        nil ->
-          conn
-          |> put_status(:not_found)
-          |> json(%{error: "Document not found"})
-      end
+        if FluffyWeb.DataBackend.sql?() do
+          case Compat.get(collection, id) do
+            {:ok, document} -> json(conn, normalize_document_id(document))
+            :error -> conn |> put_status(:not_found) |> json(%{error: "Document not found"})
+          end
+        else
+          mongo_show(conn, collection, id)
+        end
 
       {:error, reason} ->
         collection_access_error(conn, reason)
+    end
+  end
+
+  defp mongo_show(conn, collection, id) do
+    with {:ok, bson_id} <- BSON.ObjectId.decode(id),
+         doc when not is_nil(doc) <- MongoDBClient.get_document_by_id(collection, bson_id) do
+      normalized = ControllerHelpers.normalize_mongo_id(doc)
+      json(conn, normalized)
+    else
+      {:error, _} ->
+        conn
+        |> put_status(:bad_request)
+        |> json(%{error: "Invalid document ID"})
+
+      nil ->
+        conn
+        |> put_status(:not_found)
+        |> json(%{error: "Document not found"})
     end
   end
 
@@ -557,8 +570,58 @@ defmodule FluffyWeb.MongoDBController do
     collection = Map.get(params, "collection", "Surveys")
 
     case validate_collection_access(conn, collection) do
-      :ok -> show_html_document(conn, id, params, collection)
-      {:error, reason} -> collection_access_error(conn, reason)
+      :ok ->
+        if FluffyWeb.DataBackend.sql?() do
+          show_sql_html(conn, id, params, collection)
+        else
+          show_html_document(conn, id, params, collection)
+        end
+
+      {:error, reason} ->
+        collection_access_error(conn, reason)
+    end
+  end
+
+  defp show_sql_html(conn, id, params, collection) do
+    back_url = collection_return_url(collection, params)
+
+    case Compat.get(collection, id) do
+      {:ok, document} ->
+        profile = get_session(conn, :profile)
+        oauth_url = "/auth/google"
+
+        redirect_path =
+          conn.request_path <>
+            if conn.query_string != "" do
+              "?" <> conn.query_string
+            else
+              ""
+            end
+
+        conn
+        |> maybe_store_redirect_path(redirect_path)
+        |> render(:show,
+          document: normalize_document_id(document),
+          document_id: id,
+          collection: collection,
+          profile: profile,
+          oauth_url: oauth_url,
+          can_edit: false,
+          back_url: back_url
+        )
+
+      :error ->
+        conn
+        |> put_flash(:error, "Document not found")
+        |> redirect(to: back_url || "/records")
+    end
+  end
+
+  defp maybe_store_redirect_path(conn, path) do
+    if is_nil(get_session(conn, :profile)) do
+      put_session(conn, :redirect_after_login, path)
+    else
+      conn
     end
   end
 
@@ -609,8 +672,11 @@ defmodule FluffyWeb.MongoDBController do
               editing and is_nil(current_user_email) ->
                 conn
                 |> put_flash(:error, "You must be logged in to edit a document.")
-                |> redirect(to: "/documents/#{id}?collection=#{collection}" <>
-                     if(back_url, do: "&return=" <> URI.encode_www_form(back_url), else: ""))
+                |> redirect(
+                  to:
+                    "/documents/#{id}?collection=#{collection}" <>
+                      if(back_url, do: "&return=" <> URI.encode_www_form(back_url), else: "")
+                )
 
               editing and not can_edit ->
                 conn
@@ -619,8 +685,11 @@ defmodule FluffyWeb.MongoDBController do
                   :error,
                   "You are not authorised to edit this document."
                 )
-                |> redirect(to: "/documents/#{id}?collection=#{collection}" <>
-                     if(back_url, do: "&return=" <> URI.encode_www_form(back_url), else: ""))
+                |> redirect(
+                  to:
+                    "/documents/#{id}?collection=#{collection}" <>
+                      if(back_url, do: "&return=" <> URI.encode_www_form(back_url), else: "")
+                )
 
               true ->
                 template =
@@ -657,6 +726,14 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   def get_image(conn, %{"id" => id}) do
+    if FluffyWeb.DataBackend.sql?() do
+      send_stored_file(conn, id, "photo")
+    else
+      mongo_get_image(conn, id)
+    end
+  end
+
+  defp mongo_get_image(conn, id) do
     # Historical CBC pictures were sourced from a restricted Drive. Their
     # GridFS IDs are stored in SurveyImages.gridfsId during photo migration.
     # Do not let the legacy public image endpoint bypass FluffyWeb login.
@@ -693,6 +770,14 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   def get_publication(conn, %{"id" => id}) do
+    if FluffyWeb.DataBackend.sql?() do
+      send_stored_file(conn, id, "publication")
+    else
+      mongo_get_publication(conn, id)
+    end
+  end
+
+  defp mongo_get_publication(conn, id) do
     with {:ok, bson_id} <- BSON.ObjectId.decode(id),
          %{bucket: bucket} <- :sys.get_state(WaterWeeds.MongoDBClient),
          {{:ok, stream}, file_doc} <-
@@ -726,6 +811,37 @@ defmodule FluffyWeb.MongoDBController do
       _ ->
         send_resp(conn, 404, "Publication not found")
     end
+  end
+
+  defp send_stored_file(conn, id, expected_kind) do
+    case CbcData.Files.get(id) do
+      %CbcData.Files.StoredFile{kind: ^expected_kind} = file ->
+        case CbcData.Files.read(file) do
+          {:ok, contents} ->
+            conn =
+              conn
+              |> put_resp_content_type(file.content_type || fallback_content_type(expected_kind))
+              |> maybe_put_disposition(file, expected_kind)
+              |> send_resp(200, contents)
+
+            conn
+
+          {:error, _reason} ->
+            send_resp(conn, 404, "File not found")
+        end
+
+      _ ->
+        send_resp(conn, 404, "File not found")
+    end
+  end
+
+  defp fallback_content_type("photo"), do: "application/octet-stream"
+  defp fallback_content_type("publication"), do: "application/pdf"
+
+  defp maybe_put_disposition(conn, _file, "photo"), do: conn
+
+  defp maybe_put_disposition(conn, file, "publication") do
+    put_resp_header(conn, "content-disposition", ~s(inline; filename="#{file.filename}"))
   end
 
   defp stream_chunks(conn, stream) do
@@ -781,6 +897,7 @@ defmodule FluffyWeb.MongoDBController do
       )
     else
       identity_fields = Map.fetch!(@csv_identities, collection)
+
       documents =
         file_path
         |> File.stream!()
@@ -829,24 +946,22 @@ defmodule FluffyWeb.MongoDBController do
     identity_fields = Map.fetch!(@csv_identities, collection)
 
     with :ok <- validate_csv_identities(documents, identity_fields),
-     :ok <- validate_unique_csv_identities(documents, identity_fields),
-     :ok <- validate_database_csv_identities(collection, documents, identity_fields) do
+         :ok <- validate_unique_csv_identities(documents, identity_fields),
+         :ok <- validate_database_csv_identities(collection, documents, identity_fields) do
       case MongoDBClient.transaction(fn mongo_conn ->
-            perform_csv_upserts(
-              mongo_conn,
-              collection,
-              documents,
-              identity_fields,
-              email
-            )
-          end) do
+             perform_csv_upserts(
+               mongo_conn,
+               collection,
+               documents,
+               identity_fields,
+               email
+             )
+           end) do
         {:ok, counts} ->
           processed_count =
             counts.inserted + counts.updated + counts.unchanged
 
-          Logger.info(
-            "Processed #{processed_count} CSV documents for #{collection}"
-          )
+          Logger.info("Processed #{processed_count} CSV documents for #{collection}")
 
           conn
           |> put_status(:created)
@@ -954,8 +1069,9 @@ defmodule FluffyWeb.MongoDBController do
     end
   end
 
-  defp perform_csv_upserts( mongo_conn, collection, documents, identity_fields, email) do
-    Enum.reduce_while(documents, {:ok, %{inserted: 0, updated: 0, unchanged: 0}}, fn document, {:ok, counts} ->
+  defp perform_csv_upserts(mongo_conn, collection, documents, identity_fields, email) do
+    Enum.reduce_while(documents, {:ok, %{inserted: 0, updated: 0, unchanged: 0}}, fn document,
+                                                                                     {:ok, counts} ->
       filter = Map.take(document, identity_fields)
 
       case Mongo.find(mongo_conn, collection, filter) |> Enum.to_list() do
@@ -1000,12 +1116,12 @@ defmodule FluffyWeb.MongoDBController do
                 "updated_at" => System.os_time(:second)
               })
 
-              case Mongo.update_one(
-                mongo_conn,
-                collection,
-                %{"_id" => existing["_id"]},
-                %{"$set" => update_fields}
-              ) do
+            case Mongo.update_one(
+                   mongo_conn,
+                   collection,
+                   %{"_id" => existing["_id"]},
+                   %{"$set" => update_fields}
+                 ) do
               {:ok, _updated_document} ->
                 {:cont, {:ok, Map.update!(counts, :updated, &(&1 + 1))}}
 
@@ -1075,7 +1191,7 @@ defmodule FluffyWeb.MongoDBController do
                 can_delete =
                   role == "admin" or
                     (not is_nil(current_user_email) and
-                      current_user_email == owner_email)
+                       current_user_email == owner_email)
 
                 if can_delete do
                   case MongoDBClient.delete_document(collection, bson_id) do
@@ -1170,6 +1286,51 @@ defmodule FluffyWeb.MongoDBController do
 
   # Function that approves the documents
   def approve(conn, %{"id" => id} = params) do
+    if FluffyWeb.DataBackend.sql?() do
+      approve_sql(conn, id, params)
+    else
+      mongo_approve(conn, params)
+    end
+  end
+
+  defp approve_sql(conn, id, params) do
+    role = get_session(conn, :role) || "user"
+    profile = get_session(conn, :profile)
+    admin_email = profile && Map.get(profile, :email)
+    collection = Map.get(params, "collection", "Surveys")
+
+    cond do
+      collection != "Surveys" ->
+        conn
+        |> put_status(:bad_request)
+        |> json(%{error: "Approval is not supported for this collection yet"})
+
+      role != "admin" or is_nil(admin_email) ->
+        conn
+        |> put_status(:forbidden)
+        |> json(%{error: "Only admins can approve documents"})
+
+      true ->
+        case Compat.approve_survey(id, admin_email) do
+          {:ok, survey} ->
+            document = Compat.site_survey_summary(survey)
+
+            conn
+            |> put_status(:ok)
+            |> json(%{
+              message: "Document approved successfully",
+              document: document
+            })
+
+          {:error, _reason} ->
+            conn
+            |> put_status(:unprocessable_entity)
+            |> json(%{error: "Failed to approve document"})
+        end
+    end
+  end
+
+  defp mongo_approve(conn, %{"id" => id} = params) do
     role = get_session(conn, :role) || "user"
     profile = get_session(conn, :profile)
     admin_email = profile && Map.get(profile, :email)
@@ -1271,28 +1432,27 @@ defmodule FluffyWeb.MongoDBController do
                 can_edit =
                   role == "admin" or
                     (not is_nil(current_user_email) and
-                      current_user_email == owner_email)
+                       current_user_email == owner_email)
 
                 if can_edit do
                   with {:ok, changes} <-
-                        prepare_edit_changes(
-                          params,
-                          existing_document,
-                          collection
-                        ),
-                      {:ok, normalized, unset_fields} <-
-                        normalize_edit_changes(changes, existing_document),
-                      {:ok, photos, publications} <-
-                        prepare_survey_attachments(
-                          if(collection == "Surveys", do: params, else: %{})
-                        ) do
-
+                         prepare_edit_changes(
+                           params,
+                           existing_document,
+                           collection
+                         ),
+                       {:ok, normalized, unset_fields} <-
+                         normalize_edit_changes(changes, existing_document),
+                       {:ok, photos, publications} <-
+                         prepare_survey_attachments(
+                           if(collection == "Surveys", do: params, else: %{})
+                         ) do
                     attachments_selected? =
                       photos != [] or publications != []
 
                     if map_size(normalized) == 0 and
-                        unset_fields == [] and
-                        not attachments_selected? do
+                         unset_fields == [] and
+                         not attachments_selected? do
                       conn
                       |> put_flash(:info, "No changes were made.")
                       |> redirect(to: show_path)
@@ -1322,11 +1482,11 @@ defmodule FluffyWeb.MongoDBController do
                             })
 
                           case MongoDBClient.update_document_fields(
-                                collection,
-                                bson_id,
-                                update_fields,
-                                unset_fields
-                              ) do
+                                 collection,
+                                 bson_id,
+                                 update_fields,
+                                 unset_fields
+                               ) do
                             {:ok, _updated_document} ->
                               conn
                               |> put_flash(
@@ -1336,9 +1496,7 @@ defmodule FluffyWeb.MongoDBController do
                               |> redirect(to: show_path)
 
                             {:error, reason} ->
-                              Logger.error(
-                                "Failed to update document: #{inspect(reason)}"
-                              )
+                              Logger.error("Failed to update document: #{inspect(reason)}")
 
                               conn
                               |> put_flash(:error, "Failed to update document.")
@@ -1346,9 +1504,7 @@ defmodule FluffyWeb.MongoDBController do
                           end
 
                         {:error, reason} ->
-                          Logger.error(
-                            "Failed to upload attachments: #{inspect(reason)}"
-                          )
+                          Logger.error("Failed to upload attachments: #{inspect(reason)}")
 
                           conn
                           |> put_flash(
@@ -1360,9 +1516,7 @@ defmodule FluffyWeb.MongoDBController do
                     end
                   else
                     {:error, reason} ->
-                      Logger.warning(
-                        "Invalid document edit: #{inspect(reason)}"
-                      )
+                      Logger.warning("Invalid document edit: #{inspect(reason)}")
 
                       conn
                       |> put_flash(
@@ -1392,7 +1546,12 @@ defmodule FluffyWeb.MongoDBController do
 
   # Function to fetch unapproved documents
   def unapproved(conn, _params) do
-    documents = MongoDBClient.get_all_documents("Surveys", %{"approved" => false})
+    documents =
+      if FluffyWeb.DataBackend.sql?() do
+        Compat.list("Surveys", approved: false)
+      else
+        MongoDBClient.get_all_documents("Surveys", %{"approved" => false})
+      end
 
     # Return the documents as JSON
     conn
@@ -1402,7 +1561,12 @@ defmodule FluffyWeb.MongoDBController do
 
   # Function to fetch approved documents
   def approved(conn, _params) do
-    documents = MongoDBClient.get_all_documents("Surveys", %{"approved" => true})
+    documents =
+      if FluffyWeb.DataBackend.sql?() do
+        Compat.list("Surveys", approved: true)
+      else
+        MongoDBClient.get_all_documents("Surveys", %{"approved" => true})
+      end
 
     # Return the documents as JSON
     conn
@@ -1412,28 +1576,63 @@ defmodule FluffyWeb.MongoDBController do
 
   @spec export_search_csv(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def export_search_csv(conn, params) do
+    if FluffyWeb.DataBackend.sql?() do
+      export_sql_csv(conn, params)
+    else
+      mongo_export_search_csv(conn, params)
+    end
+  end
+
+  defp export_sql_csv(conn, params) do
     search = Map.get(params, "search", "")
     collection = Map.get(params, "collection", "Surveys")
 
     case validate_collection_access(conn, collection) do
-    :ok ->
-      csv = WaterWeeds.MongoDBClient.export(collection, search)
+      :ok ->
+        csv = ControllerHelpers.documents_to_csv(Compat.search(collection, search))
+        filename = collection |> String.downcase() |> Kernel.<>(".csv")
 
-      filename =
-        collection
-        |> String.downcase()
-        |> Kernel.<>(".csv")
+        conn
+        |> put_resp_content_type("text/csv")
+        |> put_resp_header("content-disposition", ~s(attachment; filename="#{filename}"))
+        |> send_resp(200, csv)
 
-      conn
-      |> put_resp_content_type("text/csv")
-      |> put_resp_header(
-        "content-disposition",
-        ~s(attachment; filename="#{filename}")
-      )
-      |> send_resp(200, csv)
-
-   {:error, reason} ->
-      collection_access_error(conn, reason)
+      {:error, reason} ->
+        collection_access_error(conn, reason)
+    end
   end
+
+  defp mongo_export_search_csv(conn, params) do
+    search = Map.get(params, "search", "")
+    collection = Map.get(params, "collection", "Surveys")
+
+    case validate_collection_access(conn, collection) do
+      :ok ->
+        csv = WaterWeeds.MongoDBClient.export(collection, search)
+
+        filename =
+          collection
+          |> String.downcase()
+          |> Kernel.<>(".csv")
+
+        conn
+        |> put_resp_content_type("text/csv")
+        |> put_resp_header(
+          "content-disposition",
+          ~s(attachment; filename="#{filename}")
+        )
+        |> send_resp(200, csv)
+
+      {:error, reason} ->
+        collection_access_error(conn, reason)
+    end
+  end
+
+  defp normalize_document_id(document) do
+    id = document["id"] || document["_id"]
+
+    document
+    |> Map.put("id", id)
+    |> Map.delete("_id")
   end
 end

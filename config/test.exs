@@ -9,7 +9,9 @@ config :cbc_data, CbcData.Repo,
   pool_size: System.schedulers_online() * 2,
   types: CbcData.PostgresTypes
 
-config :cbc_data, storage_root: Path.expand("../tmp/test_uploads", __DIR__)
+config :cbc_data,
+  backend: :sql,
+  storage_root: Path.expand("../tmp/test_uploads", __DIR__)
 
 # Do not start OIDC discovery workers during tests. The callback logic is
 # tested with a fabricated Ueberauth.Auth struct instead of a live provider.

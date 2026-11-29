@@ -1,3 +1,35 @@
+defmodule CbcSeedGeo do
+  alias CbcData.Geography
+  alias CbcData.Geography.{AdministrativeUnit, AdministrativeUnitVersion}
+  alias CbcData.Geography.LocationHierarchyAssignment
+  alias CbcData.Repo
+
+  def unit(attrs, audit) do
+    case Repo.get_by(AdministrativeUnit, level: attrs.level, code: attrs.code) do
+      nil -> Geography.create_administrative_unit(attrs, audit)
+      existing -> {:ok, existing}
+    end
+  end
+
+  def version(attrs, audit) do
+    case Repo.get_by(AdministrativeUnitVersion, unit_id: attrs.unit_id, name: attrs.name) do
+      nil -> Geography.create_unit_version(attrs, audit)
+      existing -> {:ok, existing}
+    end
+  end
+
+  def assign(attrs, audit) do
+    case Repo.get_by(LocationHierarchyAssignment,
+           location_id: attrs.location_id,
+           level: attrs.level,
+           administrative_unit_version_id: attrs.administrative_unit_version_id
+         ) do
+      nil -> Geography.assign_location(attrs, audit)
+      existing -> {:ok, existing}
+    end
+  end
+end
+
 alias CbcData.Geography
 alias CbcData.Geography.{AdministrativeUnit, AdministrativeUnitVersion}
 alias CbcData.ReferenceData
@@ -126,50 +158,98 @@ audit = %{source: "system", actor_email: "seed@cbc.local"}
       {:ok, existing}
   end
 
+{:ok, africa} =
+  CbcSeedGeo.unit(%{level: "continent", code: "AF", current_name: "Africa"}, audit)
+
+{:ok, africa_version} =
+  CbcSeedGeo.version(
+    %{unit_id: africa.id, name: "Africa", valid_from: ~D[1994-01-01]},
+    audit
+  )
+
+{:ok, south_africa} =
+  CbcSeedGeo.unit(%{level: "country", code: "ZA", current_name: "South Africa"}, audit)
+
+{:ok, south_africa_version} =
+  CbcSeedGeo.version(
+    %{
+      unit_id: south_africa.id,
+      name: "South Africa",
+      valid_from: ~D[1994-01-01],
+      parent_unit_version_id: africa_version.id
+    },
+    audit
+  )
+
+{:ok, kzn} =
+  CbcSeedGeo.unit(
+    %{level: "region", code: "KZN", current_name: "KwaZulu-Natal"},
+    audit
+  )
+
+{:ok, kzn_version} =
+  CbcSeedGeo.version(
+    %{
+      unit_id: kzn.id,
+      name: "KwaZulu-Natal",
+      valid_from: ~D[1994-01-01],
+      parent_unit_version_id: south_africa_version.id
+    },
+    audit
+  )
+
+{:ok, district} =
+  CbcSeedGeo.unit(
+    %{level: "district", code: "DC22", current_name: "uMgungundlovu"},
+    audit
+  )
+
+{:ok, district_version} =
+  CbcSeedGeo.version(
+    %{
+      unit_id: district.id,
+      name: "uMgungundlovu",
+      valid_from: ~D[1994-01-01],
+      parent_unit_version_id: kzn_version.id
+    },
+    audit
+  )
+
 {:ok, municipality} =
-  case Repo.get_by(AdministrativeUnit, level: "municipality", code: "KZN225") do
-    nil ->
-      Geography.create_administrative_unit(
-        %{level: "municipality", code: "KZN225", current_name: "uMngeni"},
-        audit
-      )
+  CbcSeedGeo.unit(
+    %{level: "municipality", code: "KZN225", current_name: "uMngeni"},
+    audit
+  )
 
-    existing ->
-      {:ok, existing}
-  end
+{:ok, municipality_version} =
+  CbcSeedGeo.version(
+    %{
+      unit_id: municipality.id,
+      name: "uMngeni",
+      valid_from: ~D[2016-08-03],
+      parent_unit_version_id: district_version.id
+    },
+    audit
+  )
 
-{:ok, version} =
-  case Repo.get_by(AdministrativeUnitVersion, unit_id: municipality.id, name: "uMngeni") do
-    nil ->
-      Geography.create_unit_version(
-        %{unit_id: municipality.id, name: "uMngeni", valid_from: ~D[2016-08-03]},
-        audit
-      )
-
-    existing ->
-      {:ok, existing}
-  end
-
-case Repo.get_by(CbcData.Geography.LocationHierarchyAssignment,
-       location_id: location.id,
-       level: "municipality",
-       administrative_unit_version_id: version.id
-     ) do
-  nil ->
-    Geography.assign_location(
-      %{
-        location_id: location.id,
-        level: "municipality",
-        administrative_unit_version_id: version.id,
-        valid_from: ~D[2016-08-03],
-        method: "legacy",
-        source: "seed"
-      },
-      audit
-    )
-
-  _existing ->
-    :ok
+for {level, version} <- [
+      {"continent", africa_version},
+      {"country", south_africa_version},
+      {"region", kzn_version},
+      {"district", district_version},
+      {"municipality", municipality_version}
+    ] do
+  CbcSeedGeo.assign(
+    %{
+      location_id: location.id,
+      level: level,
+      administrative_unit_version_id: version.id,
+      valid_from: ~D[2016-08-03],
+      method: "legacy",
+      source: "seed"
+    },
+    audit
+  )
 end
 
 case Repo.get_by(SiteSurvey, legacy_survey_id: "seed-1") do

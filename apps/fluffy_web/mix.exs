@@ -63,6 +63,7 @@ defmodule FluffyWeb.MixProject do
       {:telemetry_poller, "~> 1.3"},
       # Keep Gettext on 0.26; Gettext 1.0 changes the backend declaration API.
       {:gettext, "~> 0.26"},
+      {:cbc_data, in_umbrella: true},
       {:water_weeds, in_umbrella: true},
       {:jason, "~> 1.4"},
       {:bandit, "~> 1.15"},
@@ -87,7 +88,11 @@ defmodule FluffyWeb.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "assets.setup", "assets.build"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
+      test: [
+        "ecto.create --quiet -r CbcData.Repo",
+        "ecto.migrate --quiet -r CbcData.Repo",
+        "test"
+      ],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["tailwind fluffy_web", "esbuild fluffy_web"],
       "assets.deploy": [

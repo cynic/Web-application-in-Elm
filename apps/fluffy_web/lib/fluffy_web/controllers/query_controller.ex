@@ -10,6 +10,22 @@ defmodule FluffyWeb.QueryController do
   # A historical survey is referenced by surveyId, new form submissions have
   # only a MongoDB ObjectId. Both are valid Survey Details records.
   def survey_details(conn, %{"survey_id" => reference}) do
+    if FluffyWeb.DataBackend.sql?() do
+      case CbcData.Compat.survey_details(reference) do
+        {:ok, details} ->
+          json(conn, details)
+
+        :error ->
+          conn
+          |> put_status(:not_found)
+          |> json(%{error: "Survey not found"})
+      end
+    else
+      mongo_survey_details(conn, reference)
+    end
+  end
+
+  defp mongo_survey_details(conn, reference) do
     case find_survey(reference) do
       {:ok, survey} ->
         survey_id = survey["surveyId"]
@@ -30,6 +46,7 @@ defmodule FluffyWeb.QueryController do
 
         # Old Windows paths are kept as metadata, never returned as public photo links.
         uploaded = attachment_links(survey["photos"], "/image/")
+
         historical =
           if is_map(get_session(conn, :profile)) do
             historical_gridfs_images(survey_id)
@@ -40,7 +57,8 @@ defmodule FluffyWeb.QueryController do
         json(conn, %{
           survey: survey_data,
           siteStatus: site_status,
-          site: selected_fields(site, ~w(siteName province waterBody latitude longitude locationId)),
+          site:
+            selected_fields(site, ~w(siteName province waterBody latitude longitude locationId)),
           location: selected_fields(location, ~w(location locationId latitude longitude)),
           geography: geographic_context(site, location),
           controlAgents: find_control_agents(survey_id),
@@ -71,7 +89,9 @@ defmodule FluffyWeb.QueryController do
         case Integer.parse(reference) do
           {numeric_id, ""} ->
             case MongoDBClient.get_all_documents("Surveys", %{"surveyId" => numeric_id}) do
-              [survey | _] -> {:ok, survey}
+              [survey | _] ->
+                {:ok, survey}
+
               [] ->
                 case MongoDBClient.get_all_documents("Surveys", %{"surveyId" => reference}) do
                   [survey | _] -> {:ok, survey}
@@ -79,7 +99,8 @@ defmodule FluffyWeb.QueryController do
                 end
             end
 
-          _ -> {:error, :invalid_reference}
+          _ ->
+            {:error, :invalid_reference}
         end
     end
   end
@@ -122,11 +143,20 @@ defmodule FluffyWeb.QueryController do
   defp geographic_context(site, location) do
     municipality_id = first_present([site["municipalityId"], value(location, "municipalityId")])
     municipality = unique_record("Municipalities", "municipalId", municipality_id)
-    district_id = first_present([value(municipality, "districtId"), value(location, "districtId")])
+
+    district_id =
+      first_present([value(municipality, "districtId"), value(location, "districtId")])
+
     district = unique_record("Districts", "districtId", district_id)
-    region_id = first_present([site["regionId"], value(location, "regionId"), value(district, "regionId")])
+
+    region_id =
+      first_present([site["regionId"], value(location, "regionId"), value(district, "regionId")])
+
     region = unique_record("Regions", "regionId", region_id)
-    country_id = first_present([site["countryId"], value(location, "countryId"), value(region, "countryId")])
+
+    country_id =
+      first_present([site["countryId"], value(location, "countryId"), value(region, "countryId")])
+
     country = unique_record("Countries", "countryId", country_id)
 
     %{
@@ -234,7 +264,8 @@ defmodule FluffyWeb.QueryController do
           whmid: reading["whmid"],
           plantNumber: reading["plantNumber"],
           longestPetiole: reading["longestPetiole1"] || reading["longestPetiole"],
-          leafToPetiole: reading["leaf2Petiole1"] || reading["leafToPetiole1"] || reading["leafToPetiole"],
+          leafToPetiole:
+            reading["leaf2Petiole1"] || reading["leafToPetiole1"] || reading["leafToPetiole"],
           maxRoot: reading["maxRoot1"] || reading["maxRoot"],
           ramets: reading["numberOfRamets1"] || reading["numberOfRamets"],
           flowers: reading["numberOfFlowers1"] || reading["numberOfFlowers"],
@@ -265,7 +296,8 @@ defmodule FluffyWeb.QueryController do
           _ -> []
         end
 
-      _ -> []
+      _ ->
+        []
     end)
   end
 

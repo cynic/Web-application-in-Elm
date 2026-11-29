@@ -67,3 +67,10 @@ secretspec run -- mix ecto.setup -r CbcData.Repo
 
 See `apps/cbc_data/README.md` for the schema, temporal geography, audit, and
 file-storage notes.
+
+Development and test now read through the SQL compatibility layer. To fall back
+to the legacy Mongo collections for a session:
+
+```sh
+CBC_DATA_BACKEND=mongo devenv up
+```

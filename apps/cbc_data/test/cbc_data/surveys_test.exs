@@ -100,4 +100,12 @@ defmodule CbcData.SurveysTest do
     assert summary["location"] == "Survey lake"
     assert summary["approved"] == false
   end
+
+  test "approves a survey through the compatibility layer" do
+    {survey, _weed} = survey_fixture()
+
+    assert {:ok, approved} = Compat.approve_survey(survey.id, "admin@example.com")
+    assert approved.approved
+    assert approved.approved_by == "admin@example.com"
+  end
 end

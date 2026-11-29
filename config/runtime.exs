@@ -15,6 +15,12 @@ config :water_weeds, :mongodb_driver,
   url: mongodb_url,
   pool_size: 5
 
+case System.get_env("CBC_DATA_BACKEND") do
+  "sql" -> config :cbc_data, backend: :sql
+  "mongo" -> config :cbc_data, backend: :mongo
+  _ -> :ok
+end
+
 # Sensitive values stay out of compile-time configuration.
 config :ueberauth_oidcc, :providers,
   google: [

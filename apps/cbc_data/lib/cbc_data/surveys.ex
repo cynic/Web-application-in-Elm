@@ -16,7 +16,7 @@ defmodule CbcData.Surveys do
 
   def list_site_surveys do
     SiteSurvey
-    |> preload([:location, :site, :surveyor, :weed_surveys])
+    |> preload([:location, :site, :surveyor, :attachments, :weed_surveys])
     |> order_by([s], desc: s.surveyed_on, desc: s.id)
     |> Repo.all()
   end
@@ -30,6 +30,7 @@ defmodule CbcData.Surveys do
       :site_survey_programs,
       :coverage_estimates,
       :other_weeds_present,
+      :attachments,
       weed_surveys: [
         :weed,
         :water_lettuce_survey,

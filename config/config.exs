@@ -27,7 +27,10 @@ config :fluffy_web,
   generators: [context_app: :fluffy]
 
 config :cbc_data,
-  ecto_repos: [CbcData.Repo]
+  ecto_repos: [CbcData.Repo],
+  # Production remains on Mongo until the ETL has been validated. Dev and
+  # test use the SQL compatibility layer.
+  backend: :mongo
 
 config :geo_postgis, json_library: Jason
 
@@ -42,22 +45,21 @@ config :ueberauth_oidcc, :issuers, [
 
 config :ueberauth, Ueberauth,
   providers: [
-    google:
-      {
-        Ueberauth.Strategy.Oidcc,
-        # Google expands the short `profile` and `email` aliases into these
-        # canonical URI scopes. Requesting the URIs keeps validate_scopes strict.
-        issuer: :google,
-        scopes: [
-          "openid",
-          "https://www.googleapis.com/auth/userinfo.profile",
-          "https://www.googleapis.com/auth/userinfo.email"
-        ],
-        userinfo: true,
-        validate_scopes: true,
-        callback_path: "/auth/google/callback",
-        uid_field: "email"
-      }
+    google: {
+      Ueberauth.Strategy.Oidcc,
+      # Google expands the short `profile` and `email` aliases into these
+      # canonical URI scopes. Requesting the URIs keeps validate_scopes strict.
+      issuer: :google,
+      scopes: [
+        "openid",
+        "https://www.googleapis.com/auth/userinfo.profile",
+        "https://www.googleapis.com/auth/userinfo.email"
+      ],
+      userinfo: true,
+      validate_scopes: true,
+      callback_path: "/auth/google/callback",
+      uid_field: "email"
+    }
   ]
 
 # Configures the endpoint
