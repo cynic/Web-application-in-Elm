@@ -31,5 +31,6 @@ apps/fluffy_web/assets/js/*.js
 !apps/fluffy_web/assets/js/app.js
 
 .direnv
+.devenv
 .formatter.exs
 .env

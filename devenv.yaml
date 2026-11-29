@@ -1,0 +1,19 @@
+require_version: ">=2.4.1"
+
+inputs:
+  nixpkgs:
+    url: github:NixOS/nixpkgs/nixpkgs-unstable
+
+# MongoDB Community Edition is SSPL-licensed. It is retained only for the
+# transition from the legacy application; it will be removed with MongoDB.
+nixpkgs:
+  allow_unfree: true
+
+# Fail instead of silently choosing a different port. The application and
+# DATABASE_URL both assume PostgreSQL is on 5433.
+strict_ports: true
+
+secretspec:
+  enable: true
+  provider: dotenv
+  profile: default

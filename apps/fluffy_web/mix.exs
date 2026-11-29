@@ -11,6 +11,7 @@ defmodule FluffyWeb.MixProject do
       lockfile: "../../mix.lock",
       elixir: "~> 1.14",
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_ignore_filters: [&String.starts_with?(&1, "test/support/")],
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps()
@@ -28,7 +29,10 @@ defmodule FluffyWeb.MixProject do
   end
 
   # Specifies which paths to compile per environment.
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  # test/support is loaded explicitly by test_helper.exs. Under Elixir 1.20,
+  # compiling it through elixirc_paths leaves it unavailable when Mix loads
+  # the *_test.exs files.
+  defp elixirc_paths(:test), do: ["lib"]
   defp elixirc_paths(_), do: ["lib"]
 
   # Specifies your project dependencies.
