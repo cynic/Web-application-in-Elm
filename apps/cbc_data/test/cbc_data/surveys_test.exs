@@ -3,6 +3,7 @@ defmodule CbcData.SurveysTest do
 
   alias CbcData.Audit
   alias CbcData.Compat
+  alias CbcData.Files
   alias CbcData.Geography
   alias CbcData.ReferenceData
   alias CbcData.ReferenceData.Surveyor
@@ -107,5 +108,60 @@ defmodule CbcData.SurveysTest do
     assert {:ok, approved} = Compat.approve_survey(survey.id, "admin@example.com")
     assert approved.approved
     assert approved.approved_by == "admin@example.com"
+  end
+
+  test "creates a normalized survey from legacy upload parameters" do
+    {:ok, file} = Files.store("legacy photo", "legacy.jpg", kind: "photo")
+
+    params = %{
+      "surveyType" => "Post-release evaluation",
+      "geospatialCoordinates" => %{
+        "type" => "Point",
+        "coordinates" => [30.25, -29.25]
+      },
+      "province" => "KwaZulu-Natal",
+      "country" => "South Africa",
+      "weed" => "Water hyacinth",
+      "controlAgent" => "Neochetina bruchi",
+      "site" => "Legacy upload site",
+      "date" => "11/30/2026",
+      "notes" => "Created from the upload form",
+      "weeds" => Jason.encode!([%{"name" => "Azolla", "present" => true}]),
+      "otherWeeds" => Jason.encode!([%{"name" => "Parrot's feather", "present" => true}]),
+      "created_by" => "uploader@example.com"
+    }
+
+    assert {:ok, survey} =
+             Surveys.create_from_legacy_params(
+               params,
+               [%{file: file, kind: "photo"}],
+               %{source: "web", actor_email: "uploader@example.com"}
+             )
+
+    loaded = Surveys.get_site_survey!(survey.id)
+
+    assert loaded.survey_type == "Post-release evaluation"
+    assert loaded.surveyed_on == ~D[2026-11-30]
+    assert loaded.site.name == "Legacy upload site"
+    assert loaded.location.coordinates.coordinates == {30.25, -29.25}
+    assert length(loaded.weed_surveys) == 2
+    assert length(loaded.other_weeds_present) == 1
+    assert length(loaded.site_survey_agents) == 1
+    assert length(loaded.attachments) == 1
+    assert hd(loaded.site_survey_agents).agent.common_name == "Neochetina bruchi"
+    assert Files.read(file) == {:ok, "legacy photo"}
+    assert Enum.any?(Audit.list_events(), &(&1.entity_type == "site_survey"))
+
+    on_exit(fn -> File.rm(Files.LocalDisk.path(file.storage_key)) end)
+  end
+
+  test "rejects invalid legacy upload dates" do
+    params = %{
+      "geospatialCoordinates" => %{"type" => "Point", "coordinates" => [30.0, -29.0]},
+      "site" => "Invalid date site",
+      "date" => "not-a-date"
+    }
+
+    assert {:error, :invalid_date} = Surveys.create_from_legacy_params(params)
   end
 end

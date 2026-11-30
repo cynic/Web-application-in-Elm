@@ -6,6 +6,7 @@ defmodule CbcData.Surveys.SiteSurvey do
     field(:surveyed_on, :date)
     field(:survey_year, :integer)
     field(:date_precision, :string, default: "exact")
+    field(:survey_type, :string)
     field(:notes, :string)
     field(:weather, :string)
     field(:approved, :boolean, default: false)
@@ -21,6 +22,7 @@ defmodule CbcData.Surveys.SiteSurvey do
     belongs_to(:surveyor, CbcData.ReferenceData.Surveyor)
 
     has_many(:site_survey_programs, CbcData.Surveys.SiteSurveyProgram)
+    has_many(:site_survey_agents, CbcData.Surveys.SiteSurveyAgent)
     has_many(:weed_surveys, CbcData.Surveys.WeedSurvey)
     has_many(:coverage_estimates, CbcData.Surveys.CoverageEstimate)
     has_many(:other_weeds_present, CbcData.Surveys.OtherWeedPresent)
@@ -38,6 +40,7 @@ defmodule CbcData.Surveys.SiteSurvey do
       :surveyed_on,
       :survey_year,
       :date_precision,
+      :survey_type,
       :notes,
       :weather,
       :approved,
@@ -69,6 +72,29 @@ defmodule CbcData.Surveys.SiteSurveyProgram do
     |> cast(attrs, [:site_survey_id, :program_id])
     |> validate_required([:site_survey_id, :program_id])
     |> unique_constraint([:site_survey_id, :program_id])
+  end
+end
+
+defmodule CbcData.Surveys.SiteSurveyAgent do
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  schema "site_survey_agents" do
+    field(:kind, :string, default: "control")
+    field(:notes, :string)
+
+    belongs_to(:site_survey, CbcData.Surveys.SiteSurvey)
+    belongs_to(:agent, CbcData.ReferenceData.Agent)
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  def changeset(link, attrs) do
+    link
+    |> cast(attrs, [:site_survey_id, :agent_id, :kind, :notes])
+    |> validate_required([:site_survey_id, :agent_id, :kind])
+    |> validate_inclusion(:kind, ~w(control observed))
+    |> unique_constraint([:site_survey_id, :agent_id, :kind])
   end
 end
 

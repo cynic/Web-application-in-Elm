@@ -45,30 +45,33 @@ uploads on disk.
 
 ### Checklist
 
-- [ ] Add a `CbcData.Surveys.create_from_legacy_params/2` adapter that maps the
+- [x] Add a `CbcData.Surveys.create_from_legacy_params/3` adapter that maps the
       existing upload form parameters into:
   - `site_surveys`
-  - `locations` / `sites` (resolve or create, with legacy identifiers)
+  - `locations` / `sites` (resolve or create, with pending status)
   - `weed_surveys` and the appropriate weed/agent reference rows
-  - `coverage_estimates` and `other_weeds_present`
+  - `other_weeds_present`
   - `attachments` for photos and publications
-- [ ] Map the form date (`MM/DD/YYYY`) to `surveyed_on` and preserve the legacy
+- [x] Map the form date (`MM/DD/YYYY`) to `surveyed_on` and preserve the legacy
       `surveyId` where supplied.
-- [ ] Set `created_by` / `updated_by` from the session profile and `source` to
+- [x] Set `created_by` / `updated_by` from the session profile and `source` to
       `web`.
-- [ ] Store photos and PDFs with `CbcData.Files.store/3` and
+- [x] Store photos and PDFs with `CbcData.Files.store/3` and
       `CbcData.Files.attach/5`.
-- [ ] Preserve the upload response shape:
+- [x] Preserve the upload response shape:
       `{"status":"success","id":"<id>"}`.
-- [ ] Branch `PageController.upload/2` on `FluffyWeb.DataBackend` so Mongo
+- [x] Branch `PageController.upload/2` on `FluffyWeb.DataBackend` so Mongo
       remains a fallback until the removal slice.
-- [ ] Add tests for:
+- [x] Add tests for:
   - valid upload creates the expected normalized rows and attachments
   - audit rows for each write
   - invalid date/coordinate input is rejected
   - unknown location/site resolution is recorded rather than silently guessed
   - uploaded files are read back from disk
-- [ ] Commit: `Port survey creation to Ecto and disk storage`
+- [x] Commit: `Port survey creation to Ecto and disk storage`
+
+> Note: the current upload form has no percentage-cover/damage fields, so
+> `coverage_estimates` will be populated by CSV/ETL rather than this form.
 
 **Acceptance:** A form submission through `/uploading` creates SQL records and
 attachments; no new Mongo document is required when the SQL backend is active.

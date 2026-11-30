@@ -40,6 +40,7 @@ defmodule FluffyWeb.PageController do
         case ControllerHelpers.normalize_location(params) do
           {:ok, normalized_params} ->
             process_upload(conn, normalized_params)
+
           {:error, reason} ->
             conn
             |> put_status(:unprocessable_entity)
@@ -53,6 +54,97 @@ defmodule FluffyWeb.PageController do
   end
 
   defp process_upload(conn, params) do
+    if FluffyWeb.DataBackend.sql?() do
+      process_sql_upload(conn, params)
+    else
+      process_mongo_upload(conn, params)
+    end
+  end
+
+  defp process_sql_upload(conn, params) do
+    profile = get_session(conn, :profile)
+    user_email = if profile, do: Map.get(profile, :email), else: nil
+    audit = %{source: "web", actor_email: user_email}
+
+    with {:ok, photo_attachments} <-
+           store_upload_files(uploaded_files(params["photos"]), "photo", audit),
+         {:ok, publication_attachments} <-
+           store_upload_files(uploaded_files(params["publications"]), "publication", audit),
+         params <-
+           params
+           |> Map.delete("_csrf_token")
+           |> Map.put("created_by", user_email),
+         {:ok, survey} <-
+           CbcData.Surveys.create_from_legacy_params(
+             params,
+             photo_attachments ++ publication_attachments,
+             audit
+           ) do
+      conn
+      |> put_status(:ok)
+      |> json(%{status: "success", id: to_string(survey.id)})
+    else
+      {:error, %Ecto.Changeset{} = changeset} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{
+          error: "Failed to create document",
+          message: inspect(changeset.errors)
+        })
+
+      {:error, reason} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "Failed to create document", message: inspect(reason)})
+    end
+  end
+
+  defp uploaded_files(nil), do: []
+  defp uploaded_files(%Plug.Upload{} = upload), do: [upload]
+
+  defp uploaded_files(uploads) when is_list(uploads),
+    do: Enum.filter(uploads, &match?(%Plug.Upload{}, &1))
+
+  defp uploaded_files(uploads) when is_map(uploads),
+    do: uploads |> Map.values() |> uploaded_files()
+
+  defp uploaded_files(_), do: []
+
+  defp store_upload_files(files, kind, audit) do
+    files
+    |> Enum.reduce_while({:ok, []}, fn
+      %Plug.Upload{path: path, filename: filename, content_type: content_type}, {:ok, acc} ->
+        with :ok <- validate_upload_type(content_type, kind),
+             {:ok, binary} <- File.read(path),
+             {:ok, file} <-
+               CbcData.Files.store(binary, filename,
+                 kind: kind,
+                 content_type: content_type,
+                 audit: audit
+               ) do
+          {:cont, {:ok, [%{file: file, kind: kind} | acc]}}
+        else
+          {:error, reason} -> {:halt, {:error, reason}}
+        end
+    end)
+    |> case do
+      {:ok, attachments} -> {:ok, Enum.reverse(attachments)}
+      error -> error
+    end
+  end
+
+  defp validate_upload_type(content_type, "photo") when is_binary(content_type) do
+    if String.starts_with?(content_type, "image/") do
+      :ok
+    else
+      {:error, {:invalid_upload_type, :photo}}
+    end
+  end
+
+  defp validate_upload_type("application/pdf", "publication"), do: :ok
+  defp validate_upload_type(_content_type, kind), do: {:error, {:invalid_upload_type, kind}}
+
+  defp process_mongo_upload(conn, params) do
     photos_param = params["photos"] || []
     publications_param = params["publications"] || []
     profile = get_session(conn, :profile)
@@ -274,7 +366,7 @@ defmodule FluffyWeb.PageController do
     render(conn, :home, layout: false, js_file: conn.private[:javascript])
   end
 
-   def implementers(conn, _params) do
+  def implementers(conn, _params) do
     # This skips the "app" layout (and in fact, that layout has been removed from the layouts folder)
     render(conn, :home, layout: false, js_file: conn.private[:javascript])
   end

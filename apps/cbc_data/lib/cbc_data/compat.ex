@@ -46,7 +46,8 @@ defmodule CbcData.Compat do
           :pathogen_observations
         ]
       ]
-    ]
+    ],
+    site_survey_agents: :agent
   ]
 
   def list("Surveys"), do: surveys([])
@@ -174,7 +175,7 @@ defmodule CbcData.Compat do
       "location" => location && location.name,
       "province" => get_in(hierarchy, ["region", "name"]),
       "country" => get_in(hierarchy, ["country", "name"]),
-      "surveyType" => weed_kind(survey),
+      "surveyType" => survey.survey_type || weed_kind(survey),
       "weed" => List.first(weeds),
       "weeds" => Enum.join(weeds, ", "),
       "remarks" => survey.notes,
@@ -320,26 +321,37 @@ defmodule CbcData.Compat do
   end
 
   defp control_agents(survey) do
-    if survey.site_id do
-      AgentRelease
-      |> where([release], release.site_id == ^survey.site_id)
-      |> preload(:agent)
-      |> Repo.all()
-      |> Enum.map(fn release ->
+    survey_agents =
+      association(survey, :site_survey_agents)
+      |> Enum.map(fn link ->
         %{
-          controlAgentId: release.agent && to_string(release.agent.id),
-          controlAgent:
-            release.agent && (release.agent.common_name || release.agent.scientific_name)
+          controlAgentId: link.agent && to_string(link.agent.id),
+          controlAgent: link.agent && (link.agent.common_name || link.agent.scientific_name)
         }
       end)
-      |> Enum.uniq()
-    else
-      []
-    end
+
+    release_agents =
+      if survey.site_id do
+        AgentRelease
+        |> where([release], release.site_id == ^survey.site_id)
+        |> preload(:agent)
+        |> Repo.all()
+        |> Enum.map(fn release ->
+          %{
+            controlAgentId: release.agent && to_string(release.agent.id),
+            controlAgent:
+              release.agent && (release.agent.common_name || release.agent.scientific_name)
+          }
+        end)
+      else
+        []
+      end
+
+    Enum.uniq(survey_agents ++ release_agents)
   end
 
   defp weed_agent_links(survey) do
-    survey.weed_surveys
+    association(survey, :weed_surveys)
     |> Enum.map(fn weed_survey ->
       %{
         weedId: to_string(weed_survey.weed_id),

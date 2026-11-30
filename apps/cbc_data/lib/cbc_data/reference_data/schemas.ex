@@ -208,6 +208,7 @@ defmodule CbcData.ReferenceData.Agent do
     field(:scientific_name, :string)
 
     has_many(:agent_releases, CbcData.Surveys.AgentRelease)
+    has_many(:site_survey_agents, CbcData.Surveys.SiteSurveyAgent)
     has_many(:moth_observations, CbcData.Surveys.MothObservation)
     has_many(:weevil_observations, CbcData.Surveys.WeevilObservation)
     has_many(:mite_observations, CbcData.Surveys.MiteObservation)

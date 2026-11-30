@@ -8,15 +8,28 @@ defmodule CbcData.Surveys do
   import Ecto.Query
 
   alias CbcData.Audit
+  alias CbcData.Files
+  alias CbcData.Geography
+  alias CbcData.ReferenceData
+  alias CbcData.ReferenceData.{Agent, Location, Site, Weed}
   alias CbcData.Repo
   alias CbcData.Surveys.CoverageEstimate
+  alias CbcData.Surveys.OtherWeedPresent
   alias CbcData.Surveys.SiteSurvey
+  alias CbcData.Surveys.SiteSurveyAgent
   alias CbcData.Surveys.WeedSurvey
   alias CbcData.Surveys.WhSurvey
 
   def list_site_surveys do
     SiteSurvey
-    |> preload([:location, :site, :surveyor, :attachments, :weed_surveys])
+    |> preload([
+      :location,
+      :site,
+      :surveyor,
+      :attachments,
+      :weed_surveys,
+      site_survey_agents: :agent
+    ])
     |> order_by([s], desc: s.surveyed_on, desc: s.id)
     |> Repo.all()
   end
@@ -48,9 +61,58 @@ defmodule CbcData.Surveys do
             :pathogen_observations
           ]
         ]
-      ]
+      ],
+      site_survey_agents: :agent
     ])
     |> Repo.get!(id)
+  end
+
+  @doc """
+  Creates a normalized survey from the existing upload-form parameters.
+
+  The form is still legacy-shaped. This adapter resolves or creates the stable
+  location/site, records hierarchy hints, creates weed links, and attaches
+  already-stored files.
+  """
+  def create_from_legacy_params(params, attachments \\ [], audit \\ %{}) do
+    params = Map.new(params)
+    site_name = present_string(params["site"]) || "Unknown site"
+
+    actor =
+      present_string(params["created_by"]) ||
+        present_string(Map.get(audit, :actor_email)) ||
+        present_string(Map.get(audit, "actor_email"))
+
+    with {:ok, surveyed_on} <- parse_date(params["date"]),
+         {:ok, point} <- parse_point(params["geospatialCoordinates"]),
+         {:ok, location} <- resolve_location(site_name, point, audit),
+         {:ok, site} <- resolve_site(location, site_name, audit),
+         {:ok, survey} <-
+           create_site_survey(
+             %{
+               location_id: location.id,
+               site_id: site.id,
+               surveyed_on: surveyed_on,
+               survey_year: surveyed_on.year,
+               date_precision: "exact",
+               survey_type: present_string(params["surveyType"]),
+               notes: present_string(params["notes"]),
+               weather: present_string(params["weather"]),
+               legacy_survey_id: present_string(params["surveyId"]),
+               approved: false,
+               created_by: actor,
+               updated_by: actor,
+               source: "web"
+             },
+             audit
+           ),
+         :ok <- attach_files(survey, attachments, audit),
+         :ok <- add_hierarchy(location, surveyed_on, params, audit),
+         :ok <- add_weed_surveys(survey, params, audit),
+         :ok <- add_other_weeds(survey, params, audit),
+         :ok <- add_control_agent(survey, params, audit) do
+      {:ok, survey}
+    end
   end
 
   def create_site_survey(attrs, audit \\ %{}) do
@@ -89,6 +151,24 @@ defmodule CbcData.Surveys do
     )
   end
 
+  def create_site_survey_agent(attrs, audit \\ %{}) do
+    insert_one(
+      :site_survey_agent,
+      SiteSurveyAgent.changeset(%SiteSurveyAgent{}, attrs),
+      audit,
+      "site_survey_agent"
+    )
+  end
+
+  def create_other_weed_present(attrs, audit \\ %{}) do
+    insert_one(
+      :other_weed_present,
+      OtherWeedPresent.changeset(%OtherWeedPresent{}, attrs),
+      audit,
+      "other_weed_present"
+    )
+  end
+
   def approve_site_survey(%SiteSurvey{} = survey, approver_email, audit \\ %{}) do
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
@@ -113,6 +193,350 @@ defmodule CbcData.Surveys do
     |> case do
       {:ok, %{site_survey: updated}} -> {:ok, updated}
       {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  defp resolve_location(name, point, audit) do
+    case Repo.get_by(Location, name: name) do
+      nil -> Geography.create_location(%{name: name, coordinates: point}, audit)
+      location -> {:ok, location}
+    end
+  end
+
+  defp resolve_site(location, name, audit) do
+    case Repo.get_by(Site, location_id: location.id, name: name) do
+      nil ->
+        Geography.create_site(
+          %{location_id: location.id, name: name, resolution_status: "pending"},
+          audit
+        )
+
+      site ->
+        {:ok, site}
+    end
+  end
+
+  defp attach_files(_survey, [], _audit), do: :ok
+
+  defp attach_files(survey, attachments, audit) do
+    attachments
+    |> Enum.with_index()
+    |> Enum.reduce_while(:ok, fn {attachment, index}, :ok ->
+      file = Map.fetch!(attachment, :file)
+      kind = Map.fetch!(attachment, :kind)
+
+      case Files.attach(file, %{site_survey_id: survey.id}, kind, index, audit) do
+        {:ok, _attachment} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp add_hierarchy(location, date, params, audit) do
+    country = present_string(params["country"])
+    province = present_string(params["province"])
+    date = date || Date.utc_today()
+
+    with {:ok, country_version} <-
+           ensure_unit_version("country", country, date, nil, audit),
+         {:ok, region_version} <-
+           ensure_unit_version(
+             "region",
+             province,
+             date,
+             country_version && country_version.id,
+             audit
+           ),
+         :ok <- ensure_assignment(location, "country", country_version, date, audit),
+         :ok <- ensure_assignment(location, "region", region_version, date, audit) do
+      :ok
+    end
+  end
+
+  defp ensure_unit_version(_level, nil, _date, _parent_id, _audit), do: {:ok, nil}
+
+  defp ensure_unit_version(level, name, date, parent_id, audit) do
+    name = present_string(name)
+
+    if is_nil(name) do
+      {:ok, nil}
+    else
+      with {:ok, unit} <- ensure_unit(level, name, audit) do
+        case Repo.get_by(CbcData.Geography.AdministrativeUnitVersion,
+               unit_id: unit.id,
+               name: name
+             ) do
+          nil ->
+            Geography.create_unit_version(
+              %{
+                unit_id: unit.id,
+                name: name,
+                valid_from: date,
+                parent_unit_version_id: parent_id
+              },
+              audit
+            )
+
+          version ->
+            {:ok, version}
+        end
+      end
+    end
+  end
+
+  defp ensure_unit(level, name, audit) do
+    case Repo.get_by(CbcData.Geography.AdministrativeUnit, level: level, current_name: name) do
+      nil ->
+        Geography.create_administrative_unit(
+          %{level: level, current_name: name},
+          audit
+        )
+
+      unit ->
+        {:ok, unit}
+    end
+  end
+
+  defp ensure_assignment(_location, _level, nil, _date, _audit), do: :ok
+
+  defp ensure_assignment(location, level, version, date, audit) do
+    case Repo.get_by(CbcData.Geography.LocationHierarchyAssignment,
+           location_id: location.id,
+           level: level,
+           administrative_unit_version_id: version.id
+         ) do
+      nil ->
+        case Geography.assign_location(
+               %{
+                 location_id: location.id,
+                 level: level,
+                 administrative_unit_version_id: version.id,
+                 valid_from: date,
+                 method: "legacy",
+                 source: "web"
+               },
+               audit
+             ) do
+          {:ok, _assignment} -> :ok
+          {:error, reason} -> {:error, reason}
+        end
+
+      _assignment ->
+        :ok
+    end
+  end
+
+  defp add_weed_surveys(survey, params, audit) do
+    names =
+      [present_string(params["weed"]) | present_names(params["weeds"])]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+
+    Enum.reduce_while(names, :ok, fn name, :ok ->
+      with {:ok, weed} <- resolve_weed(name, audit),
+           :ok <- ensure_weed_survey(survey, weed, infer_kind(name), audit) do
+        {:cont, :ok}
+      else
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp add_other_weeds(survey, params, audit) do
+    params
+    |> present_names("otherWeeds")
+    |> Enum.reduce_while(:ok, fn name, :ok ->
+      with {:ok, weed} <- resolve_weed(name, audit),
+           :ok <- ensure_other_weed_present(survey, weed, audit) do
+        {:cont, :ok}
+      else
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp add_control_agent(survey, params, audit) do
+    case present_string(params["controlAgent"]) do
+      nil ->
+        :ok
+
+      name ->
+        with {:ok, agent} <- resolve_agent(name, audit) do
+          case Repo.get_by(SiteSurveyAgent,
+                 site_survey_id: survey.id,
+                 agent_id: agent.id,
+                 kind: "control"
+               ) do
+            nil ->
+              case create_site_survey_agent(
+                     %{site_survey_id: survey.id, agent_id: agent.id, kind: "control"},
+                     audit
+                   ) do
+                {:ok, _link} -> :ok
+                {:error, reason} -> {:error, reason}
+              end
+
+            _link ->
+              :ok
+          end
+        end
+    end
+  end
+
+  defp ensure_weed_survey(survey, weed, kind, audit) do
+    case Repo.get_by(WeedSurvey, site_survey_id: survey.id, weed_id: weed.id) do
+      nil ->
+        case create_weed_survey(
+               %{site_survey_id: survey.id, weed_id: weed.id, kind: kind},
+               audit
+             ) do
+          {:ok, _weed_survey} -> :ok
+          {:error, reason} -> {:error, reason}
+        end
+
+      _weed_survey ->
+        :ok
+    end
+  end
+
+  defp ensure_other_weed_present(survey, weed, audit) do
+    case Repo.get_by(OtherWeedPresent, site_survey_id: survey.id, weed_id: weed.id) do
+      nil ->
+        case create_other_weed_present(
+               %{site_survey_id: survey.id, weed_id: weed.id},
+               audit
+             ) do
+          {:ok, _present} -> :ok
+          {:error, reason} -> {:error, reason}
+        end
+
+      _present ->
+        :ok
+    end
+  end
+
+  defp resolve_weed(name, audit) do
+    case Repo.get_by(Weed, common_name: name) || Repo.get_by(Weed, scientific_name: name) do
+      nil -> ReferenceData.create(Weed, %{common_name: name}, audit)
+      weed -> {:ok, weed}
+    end
+  end
+
+  defp resolve_agent(name, audit) do
+    case Repo.get_by(Agent, common_name: name) || Repo.get_by(Agent, scientific_name: name) do
+      nil -> ReferenceData.create(Agent, %{common_name: name}, audit)
+      agent -> {:ok, agent}
+    end
+  end
+
+  defp present_names(params, key), do: present_names(params[key])
+
+  defp present_names(value) when is_list(value) do
+    value
+    |> Enum.flat_map(fn
+      %{"name" => name, "present" => true} -> [present_string(name)]
+      %{name: name, present: true} -> [present_string(name)]
+      _ -> []
+    end)
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp present_names(value) when is_binary(value) do
+    case Jason.decode(value) do
+      {:ok, decoded} -> present_names(decoded)
+      _ -> []
+    end
+  end
+
+  defp present_names(_value), do: []
+
+  defp parse_date(nil), do: {:error, :invalid_date}
+
+  defp parse_date(%Date{} = date), do: {:ok, date}
+
+  defp parse_date(value) when is_binary(value) do
+    value = String.trim(value)
+
+    case Regex.run(~r/^(\d{2})\/(\d{2})\/(\d{4})$/, value) do
+      [_, month, day, year] ->
+        with {month, ""} <- Integer.parse(month),
+             {day, ""} <- Integer.parse(day),
+             {year, ""} <- Integer.parse(year),
+             {:ok, date} <- Date.new(year, month, day) do
+          {:ok, date}
+        else
+          _ -> {:error, :invalid_date}
+        end
+
+      _ ->
+        case Date.from_iso8601(value) do
+          {:ok, date} -> {:ok, date}
+          _ -> {:error, :invalid_date}
+        end
+    end
+  end
+
+  defp parse_point(%Geo.Point{} = point), do: {:ok, point}
+
+  defp parse_point(%{"type" => "Point", "coordinates" => [lon, lat]}) do
+    point(lon, lat)
+  end
+
+  defp parse_point(%{type: "Point", coordinates: [lon, lat]}) do
+    point(lon, lat)
+  end
+
+  defp parse_point(value) when is_binary(value) do
+    case String.split(value, ",") do
+      [lat, lon] -> point(lon, lat)
+      _ -> {:error, :invalid_coordinates}
+    end
+  end
+
+  defp parse_point(_value), do: {:error, :invalid_coordinates}
+
+  defp point(lon, lat) do
+    with {lon, ""} <- parse_float(lon),
+         {lat, ""} <- parse_float(lat),
+         true <- lat >= -90 and lat <= 90 and lon >= -180 and lon <= 180 do
+      {:ok, %Geo.Point{coordinates: {lon, lat}, srid: 4326}}
+    else
+      _ -> {:error, :invalid_coordinates}
+    end
+  end
+
+  defp parse_float(value) when is_float(value), do: {value, ""}
+  defp parse_float(value) when is_integer(value), do: {value * 1.0, ""}
+
+  defp parse_float(value) when is_binary(value) do
+    case Float.parse(String.trim(value)) do
+      {number, ""} -> {number, ""}
+      _ -> :error
+    end
+  end
+
+  defp parse_float(_value), do: :error
+
+  defp present_string(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      "Select a province" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp present_string(_value), do: nil
+
+  defp infer_kind(name) do
+    name = String.downcase(name)
+
+    cond do
+      String.contains?(name, "hyacinth") -> "water_hyacinth"
+      String.contains?(name, "lettuce") -> "water_lettuce"
+      String.contains?(name, "salvinia") -> "salvinia"
+      String.contains?(name, "azolla") -> "azolla"
+      String.contains?(name, "parrot") -> "parrots_feather"
+      true -> "other"
     end
   end
 
