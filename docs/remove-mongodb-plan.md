@@ -1,0 +1,305 @@
+# MongoDB Removal Plan
+
+## Goal
+
+Remove MongoDB, GridFS, BSON, the MongoDB driver, and the SQL/Mongo backend
+switch. PostgreSQL becomes the only data store, while the existing Phoenix + Elm
+API and page contracts remain intact.
+
+The current MongoDB instance is empty: no surveys, sites, GridFS files, or other
+application data. There is therefore no data-preservation blocker. The work is
+entirely about porting the remaining write and import paths before removing the
+Mongo runtime.
+
+## Rules for every slice
+
+- Keep the existing JSON/API shapes unchanged.
+- One focused commit per slice.
+- Add or update tests in the same slice as the code.
+- Write through `cbc_data` contexts; do not write `CbcData.Repo` directly from
+  controllers.
+- Every new write goes through `Ecto.Multi` and produces an audit event.
+- Keep the Mongo branch working until the slice that removes it, unless the
+  feature is explicitly disabled.
+- A slice is complete only when its tests pass and its acceptance checks pass.
+
+## Current state
+
+| Area | Status |
+|---|---|
+| Read paths | SQL compatibility layer implemented |
+| Survey creation / upload | Mongo + GridFS |
+| CSV upload | Mongo |
+| Document edit/delete/attachments | Mongo; SQL document pages are read-only |
+| Excel migration | Mongo |
+| Historical Drive photos | GridFS |
+| Mongo runtime/service/config | Still present |
+| Mongo data | Empty |
+
+---
+
+## Slice 1 — Survey creation and attachments
+
+**Goal:** New survey submissions write to the normalized SQL schema and store
+uploads on disk.
+
+### Checklist
+
+- [ ] Add a `CbcData.Surveys.create_from_legacy_params/2` adapter that maps the
+      existing upload form parameters into:
+  - `site_surveys`
+  - `locations` / `sites` (resolve or create, with legacy identifiers)
+  - `weed_surveys` and the appropriate weed/agent reference rows
+  - `coverage_estimates` and `other_weeds_present`
+  - `attachments` for photos and publications
+- [ ] Map the form date (`MM/DD/YYYY`) to `surveyed_on` and preserve the legacy
+      `surveyId` where supplied.
+- [ ] Set `created_by` / `updated_by` from the session profile and `source` to
+      `web`.
+- [ ] Store photos and PDFs with `CbcData.Files.store/3` and
+      `CbcData.Files.attach/5`.
+- [ ] Preserve the upload response shape:
+      `{"status":"success","id":"<id>"}`.
+- [ ] Branch `PageController.upload/2` on `FluffyWeb.DataBackend` so Mongo
+      remains a fallback until the removal slice.
+- [ ] Add tests for:
+  - valid upload creates the expected normalized rows and attachments
+  - audit rows for each write
+  - invalid date/coordinate input is rejected
+  - unknown location/site resolution is recorded rather than silently guessed
+  - uploaded files are read back from disk
+- [ ] Commit: `Port survey creation to Ecto and disk storage`
+
+**Acceptance:** A form submission through `/uploading` creates SQL records and
+attachments; no new Mongo document is required when the SQL backend is active.
+
+---
+
+## Slice 2 — Document edit, delete, and attachment updates
+
+**Goal:** SQL records can be managed from the existing document page.
+
+### Checklist
+
+- [ ] Add context writes:
+  - `CbcData.Surveys.update_site_survey/3`
+  - `CbcData.Surveys.delete_site_survey/2`
+  - `CbcData.Files.append_attachments/3`
+- [ ] Map editable legacy fields to normalized fields and explicitly reject or
+      ignore unknown/unsafe fields.
+- [ ] Reset `approved`, `approved_by`, and `approved_at` on edits, preserving the
+      current approval workflow.
+- [ ] Preserve owner/admin authorization using `created_by`/`updated_by` and the
+      existing session role.
+- [ ] Audit updates, approvals, attachment additions, and deletes.
+- [ ] Branch `MongoDBController.update_document/2` and
+      `delete_document/2` on the backend.
+- [ ] Re-enable `can_edit` for SQL documents when the user is an owner or admin.
+- [ ] Decide and implement delete semantics:
+  - attachment metadata is removed
+  - stored bytes are removed only when no other attachment references them
+- [ ] Add tests for:
+  - owner edit
+  - admin edit
+  - non-owner rejection
+  - approval reset after edit
+  - delete and attachment cleanup
+  - audit trail
+- [ ] Commit: `Port document editing and deletion to Ecto`
+
+**Acceptance:** SQL survey/document records can be edited and deleted from the
+existing UI, with approval and audit behavior preserved.
+
+---
+
+## Slice 3 — CSV upload
+
+**Goal:** CSV uploads write to SQL tables instead of Mongo collections.
+
+### Checklist
+
+- [ ] Add a SQL CSV import context, e.g. `CbcData.CSV`.
+- [ ] Reuse the existing header normalization and identifier rules where they
+      still make sense.
+- [ ] Define supported collections and their SQL destinations:
+  - Surveys
+  - Locations / Sites
+  - Continents / Countries / Regions / Districts
+  - Implementers
+  - WeedNames
+  - ControlAgents
+  - Programs / BAR
+- [ ] Implement idempotent upserts using legacy identifiers.
+- [ ] Validate duplicate identities within the file and against the database.
+- [ ] Return the existing success/error response shapes.
+- [ ] Audit imports with `source: "import"`.
+- [ ] Add tests for:
+  - insert
+  - update
+  - rerun is idempotent
+  - duplicate identity rejection
+  - invalid identifier rejection
+  - audit rows
+- [ ] Commit: `Port CSV uploads to Ecto`
+
+**Acceptance:** The CSV upload page works against SQL for the supported
+collections, with clear errors for unsupported collections.
+
+---
+
+## Slice 4 — Excel migration / ETL into SQL
+
+**Goal:** The CBC workbook import becomes the first real ETL path into the new
+schema, replacing the Mongo importer.
+
+### Checklist
+
+- [ ] Add staging migrations:
+  - `import_batches`
+  - `staged_records` with source, sheet, row number, raw JSONB, status, errors
+- [ ] Move or wrap the workbook reader as `CbcData.Import.Workbook`.
+- [ ] Keep validation separate from import and make it read-only.
+- [ ] Map workbook sheets to SQL tables, starting with the sheets already used
+      by the current importer:
+  - Surveys
+  - SiteInspections / SiteInspectionWeeds (or quarantine until understood)
+  - Locations / Sites
+  - Municipalities / Districts / Regions / Countries / Continents
+  - WeedNames / ControlAgents / SurveyControlAgents / SurveyWeedAgent
+  - WHMeasurements / WHMeasurementsReadings
+  - BAR
+  - Implementers
+  - SurveyImages metadata
+- [ ] Quarantine unresolved or conflicting site IDs instead of guessing.
+- [ ] Produce a validation/reconciliation report, including:
+  - unresolved legacy site IDs
+  - duplicate identities
+  - unsupported sheets
+  - rows that cannot be mapped
+- [ ] Make imports idempotent by legacy identifier and batch.
+- [ ] Audit every imported row with `source: "etl"` and the batch ID.
+- [ ] Replace the Mongo importer in `MigrationController`.
+- [ ] Add tests for:
+  - validation without writes
+  - successful import
+  - rerun without duplicates
+  - conflict/quarantine report
+  - audit rows
+- [ ] Commit: `Add SQL workbook migration and staging tables`
+
+**Acceptance:** The admin migration page validates and imports a workbook into
+PostgreSQL, produces a conflict report, and never writes to Mongo.
+
+---
+
+## Slice 5 — Historical Drive photo import to disk
+
+**Goal:** The historical photo importer uses `stored_files` and attachments
+instead of GridFS.
+
+### Checklist
+
+- [ ] Replace GridFS upload calls with `CbcData.Files.store/3`.
+- [ ] Store the Drive file ID and source metadata in `stored_files.metadata` or
+      an equivalent compatibility field.
+- [ ] Resolve existing imports by Drive file ID instead of GridFS ObjectId.
+- [ ] Attach imported files to the correct survey records.
+- [ ] Preserve the existing counts:
+  - linked records
+  - imported
+  - reused
+  - failed
+  - unresolved
+- [ ] Mock Google Drive HTTP calls in tests; do not hit the live API.
+- [ ] Add tests for:
+  - import
+  - reuse
+  - failure/error reporting
+  - missing or duplicate source records
+- [ ] Commit: `Move historical photo import from GridFS to disk storage`
+
+**Acceptance:** Historical photos are imported and served from
+`CbcData.Files`; no GridFS is involved.
+
+---
+
+## Slice 6 — Remove the Mongo runtime and fallback
+
+**Goal:** Delete MongoDB, GridFS, BSON, the Mongo driver, and the backend switch.
+
+### Checklist
+
+- [ ] Record the final Mongo state and take an empty `mongodump`/count snapshot
+      for the migration record.
+- [ ] Remove Mongo branches from:
+  - `MongoDBController`
+  - `QueryController`
+  - `PageController`
+  - `ControllerHelpers`
+- [ ] Remove the `CBC_DATA_BACKEND` config and `FluffyWeb.DataBackend`.
+- [ ] Remove `WaterWeeds.MongoDBClient`, GridFS code, BSON encoders, and the
+      Mongo client child from `WaterWeeds.Application`.
+- [ ] Remove `MONGODB_URL` from:
+  - `secretspec.toml`
+  - `.env.example`
+  - local `.env`
+  - `config/runtime.exs`
+- [ ] Remove `mongodb_driver` and related BSON/GridFS dependencies.
+- [ ] Remove `services.mongodb` from `devenv.nix`.
+- [ ] Retire or rename `water_weeds`:
+  - keep reusable workbook parsing/ETL code
+  - remove the Mongo-only application/client
+- [ ] Update `README.md` and `apps/cbc_data/README.md`.
+- [ ] Verify no remaining references:
+      `MongoDBClient`, `Mongo.`, `GridFs`, `BSON`, `mongodb_driver`,
+      `MONGODB_URL`, `CBC_DATA_BACKEND`.
+- [ ] Commit: `Remove MongoDB and the legacy backend`
+
+**Acceptance:** `grep` finds no Mongo runtime references outside historical
+documentation, `mix deps.get` has no Mongo packages, and `devenv up` starts only
+PostgreSQL and Phoenix.
+
+---
+
+## Slice 7 — Final regression and clean bootstrap
+
+### Checklist
+
+- [ ] Drop and recreate both development and test databases from migrations.
+- [ ] Run seeds twice and confirm idempotency.
+- [ ] Exercise:
+  - Google login
+  - survey creation with photos and publications
+  - survey details
+  - document edit/delete
+  - approval
+  - CSV upload
+  - workbook validation/import
+  - image/publication serving
+- [ ] Run the complete test suite.
+- [ ] Confirm `devenv up` has no MongoDB process.
+- [ ] Update the plan checkboxes and close the removal plan.
+- [ ] Commit final fixes/docs.
+
+---
+
+## Tests we will add as we go
+
+- `cbc_data` context tests for every new write path
+- `cbc_data` constraint/audit tests for invalid input and deleted data
+- `fluffy_web` controller tests for upload, edit, delete, approval, CSV, and
+  migration endpoints
+- Mocked Drive responses for historical photo import
+- Import validation/rerun/conflict tests
+- A final smoke test that the app boots and serves the main pages with Mongo
+  stopped
+
+## Completion criteria
+
+- [ ] SQL is the only data store.
+- [ ] No Mongo/GridFS/BSON references remain in application code or config.
+- [ ] No Mongo dependency or devenv service remains.
+- [ ] Existing pages and API response shapes still work.
+- [ ] New data entry, editing, CSV, and workbook import all work against SQL.
+- [ ] Full test suite passes.
+- [ ] Fresh database setup and seeding work from scratch.
