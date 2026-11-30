@@ -50,7 +50,9 @@ defmodule CbcData.Files do
         byte_size: byte_size(contents),
         sha256: sha256,
         storage_key: storage_key,
-        kind: Keyword.get(opts, :kind, "other")
+        kind: Keyword.get(opts, :kind, "other"),
+        caption: Keyword.get(opts, :caption),
+        source_path: Keyword.get(opts, :source_path)
       }
 
       case Repo.get_by(StoredFile, storage_key: storage_key) do

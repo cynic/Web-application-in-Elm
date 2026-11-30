@@ -16,6 +16,8 @@ defmodule CbcData.Surveys.SiteSurvey do
     field(:updated_by, :string)
     field(:source, :string, default: "web")
     field(:legacy_survey_id, :string)
+    field(:legacy_site_id, :string)
+    field(:data_capturer, :string)
 
     belongs_to(:location, CbcData.ReferenceData.Location)
     belongs_to(:site, CbcData.ReferenceData.Site)
@@ -49,7 +51,9 @@ defmodule CbcData.Surveys.SiteSurvey do
       :created_by,
       :updated_by,
       :source,
-      :legacy_survey_id
+      :legacy_survey_id,
+      :legacy_site_id,
+      :data_capturer
     ])
     |> validate_inclusion(:date_precision, ~w(exact month year unknown))
     |> validate_number(:survey_year, greater_than_or_equal_to: 1900)
@@ -116,6 +120,7 @@ defmodule CbcData.Surveys.WeedSurvey do
     has_one(:salvinia_survey, CbcData.Surveys.SalviniaSurvey)
     has_one(:parrots_feather_survey, CbcData.Surveys.ParrotsFeatherSurvey)
     has_one(:wh_survey, CbcData.Surveys.WhSurvey)
+    has_many(:weed_survey_agents, CbcData.Surveys.WeedSurveyAgent)
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -137,6 +142,7 @@ defmodule CbcData.Surveys.CoverageEstimate do
 
   schema "coverage_estimates" do
     field(:percentage_cover, :decimal)
+    field(:raw_value, :string)
 
     belongs_to(:site_survey, CbcData.Surveys.SiteSurvey)
     belongs_to(:weed, CbcData.ReferenceData.Weed)
@@ -146,10 +152,20 @@ defmodule CbcData.Surveys.CoverageEstimate do
 
   def changeset(estimate, attrs) do
     estimate
-    |> cast(attrs, [:site_survey_id, :weed_id, :percentage_cover])
-    |> validate_required([:site_survey_id, :weed_id, :percentage_cover])
+    |> cast(attrs, [:site_survey_id, :weed_id, :percentage_cover, :raw_value])
+    |> validate_required([:site_survey_id, :weed_id])
     |> validate_number(:percentage_cover, greater_than_or_equal_to: 0, less_than_or_equal_to: 100)
+    |> validate_measurement_present()
     |> unique_constraint([:site_survey_id, :weed_id])
+  end
+
+  defp validate_measurement_present(changeset) do
+    if is_nil(get_field(changeset, :percentage_cover)) and
+         is_nil(get_field(changeset, :raw_value)) do
+      add_error(changeset, :percentage_cover, "percentage cover or raw value is required")
+    else
+      changeset
+    end
   end
 end
 
@@ -178,8 +194,11 @@ defmodule CbcData.Surveys.AgentRelease do
 
   schema "agent_releases" do
     field(:date_released, :date)
+    field(:release_year, :integer)
     field(:number_released, :integer)
     field(:note, :string)
+    field(:contact_name, :string)
+    field(:legacy_agent_text, :string)
 
     belongs_to(:site, CbcData.ReferenceData.Site)
     belongs_to(:location, CbcData.ReferenceData.Location)
@@ -199,12 +218,39 @@ defmodule CbcData.Surveys.AgentRelease do
       :location_id,
       :agent_id,
       :date_released,
+      :release_year,
       :number_released,
       :note,
+      :contact_name,
+      :legacy_agent_text,
       :rearing_entity_id,
       :implementer_id
     ])
     |> validate_required([:agent_id])
+    |> validate_number(:release_year, greater_than_or_equal_to: 1900, less_than_or_equal_to: 2200)
     |> validate_number(:number_released, greater_than_or_equal_to: 0)
+  end
+end
+
+defmodule CbcData.Surveys.WeedSurveyAgent do
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  schema "weed_survey_agents" do
+    field(:notes, :string)
+
+    belongs_to(:weed_survey, CbcData.Surveys.WeedSurvey)
+    belongs_to(:agent, CbcData.ReferenceData.Agent)
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  def changeset(link, attrs) do
+    link
+    |> cast(attrs, [:weed_survey_id, :agent_id, :notes])
+    |> validate_required([:weed_survey_id, :agent_id])
+    |> foreign_key_constraint(:weed_survey_id)
+    |> foreign_key_constraint(:agent_id)
+    |> unique_constraint([:weed_survey_id, :agent_id])
   end
 end

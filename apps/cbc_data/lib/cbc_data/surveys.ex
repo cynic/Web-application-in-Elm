@@ -14,10 +14,14 @@ defmodule CbcData.Surveys do
   alias CbcData.ReferenceData.{Agent, Location, Site, Weed}
   alias CbcData.Repo
   alias CbcData.Surveys.CoverageEstimate
+  alias CbcData.Surveys.AgentRelease
   alias CbcData.Surveys.OtherWeedPresent
+  alias CbcData.Surveys.SiteInspection
+  alias CbcData.Surveys.SiteInspectionWeed
   alias CbcData.Surveys.SiteSurvey
   alias CbcData.Surveys.SiteSurveyAgent
   alias CbcData.Surveys.WeedSurvey
+  alias CbcData.Surveys.WeedSurveyAgent
   alias CbcData.Surveys.WhSurvey
 
   def list_site_surveys do
@@ -50,6 +54,7 @@ defmodule CbcData.Surveys do
         :azolla_survey,
         :salvinia_survey,
         :parrots_feather_survey,
+        weed_survey_agents: :agent,
         wh_survey: [
           :wh_quadrat_observations,
           :plant_observations,
@@ -65,6 +70,19 @@ defmodule CbcData.Surveys do
       site_survey_agents: :agent
     ])
     |> Repo.get!(id)
+  end
+
+  def get_site_inspection!(id) do
+    SiteInspection
+    |> preload([:site, site_inspection_weeds: :weed])
+    |> Repo.get!(id)
+  end
+
+  def list_site_inspections do
+    SiteInspection
+    |> preload([:site, :site_inspection_weeds])
+    |> order_by([i], desc: i.inspected_on, desc: i.id)
+    |> Repo.all()
   end
 
   @doc """
@@ -99,6 +117,7 @@ defmodule CbcData.Surveys do
                notes: present_string(params["notes"]),
                weather: present_string(params["weather"]),
                legacy_survey_id: present_string(params["surveyId"]),
+               data_capturer: present_string(params["dataCapturer"]) || actor,
                approved: false,
                created_by: actor,
                updated_by: actor,
@@ -130,6 +149,42 @@ defmodule CbcData.Surveys do
       WeedSurvey.changeset(%WeedSurvey{}, attrs),
       audit,
       "weed_survey"
+    )
+  end
+
+  def create_site_inspection(attrs, audit \\ %{}) do
+    insert_one(
+      :site_inspection,
+      SiteInspection.changeset(%SiteInspection{}, attrs),
+      audit,
+      "site_inspection"
+    )
+  end
+
+  def create_site_inspection_weed(attrs, audit \\ %{}) do
+    insert_one(
+      :site_inspection_weed,
+      SiteInspectionWeed.changeset(%SiteInspectionWeed{}, attrs),
+      audit,
+      "site_inspection_weed"
+    )
+  end
+
+  def create_weed_survey_agent(attrs, audit \\ %{}) do
+    insert_one(
+      :weed_survey_agent,
+      WeedSurveyAgent.changeset(%WeedSurveyAgent{}, attrs),
+      audit,
+      "weed_survey_agent"
+    )
+  end
+
+  def create_agent_release(attrs, audit \\ %{}) do
+    insert_one(
+      :agent_release,
+      AgentRelease.changeset(%AgentRelease{}, attrs),
+      audit,
+      "agent_release"
     )
   end
 
@@ -416,17 +471,41 @@ defmodule CbcData.Surveys do
   end
 
   defp resolve_weed(name, audit) do
-    case Repo.get_by(Weed, common_name: name) || Repo.get_by(Weed, scientific_name: name) do
+    case find_weed(name) do
       nil -> ReferenceData.create(Weed, %{common_name: name}, audit)
       weed -> {:ok, weed}
     end
   end
 
+  defp find_weed(name) do
+    Repo.get_by(Weed, common_name: name) ||
+      Repo.get_by(Weed, scientific_name: name) ||
+      Repo.one(
+        from(w in Weed,
+          join: alias_record in assoc(w, :aliases),
+          where: alias_record.alias == ^name,
+          limit: 1
+        )
+      )
+  end
+
   defp resolve_agent(name, audit) do
-    case Repo.get_by(Agent, common_name: name) || Repo.get_by(Agent, scientific_name: name) do
+    case find_agent(name) do
       nil -> ReferenceData.create(Agent, %{common_name: name}, audit)
       agent -> {:ok, agent}
     end
+  end
+
+  defp find_agent(name) do
+    Repo.get_by(Agent, common_name: name) ||
+      Repo.get_by(Agent, scientific_name: name) ||
+      Repo.one(
+        from(a in Agent,
+          join: alias_record in assoc(a, :aliases),
+          where: alias_record.alias == ^name,
+          limit: 1
+        )
+      )
   end
 
   defp present_names(params, key), do: present_names(params[key])

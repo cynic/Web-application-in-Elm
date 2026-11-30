@@ -11,8 +11,11 @@ defmodule CbcData.ReferenceData do
     CbcData.ReferenceData.Implementer,
     CbcData.ReferenceData.RearingEntity,
     CbcData.ReferenceData.Program,
+    CbcData.ReferenceData.SurveyProtocol,
     CbcData.ReferenceData.Weed,
+    CbcData.ReferenceData.WeedAlias,
     CbcData.ReferenceData.Agent,
+    CbcData.ReferenceData.AgentAlias,
     CbcData.ReferenceData.PlantPhenostage,
     CbcData.ReferenceData.LeafDamageScale,
     CbcData.ReferenceData.SiteContact

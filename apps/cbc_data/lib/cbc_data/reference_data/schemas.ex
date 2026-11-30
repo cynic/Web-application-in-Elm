@@ -7,7 +7,15 @@ defmodule CbcData.ReferenceData.Location do
     field(:nickname, :string)
     field(:legacy_location_id, :string)
     field(:coordinates, Geo.PostGIS.Geometry)
+    field(:latitude_width, :float)
+    field(:longitude_width, :float)
+    field(:altitude, :float)
+    field(:amplitude, :float)
+    field(:map_name, :string)
+    field(:map_zoom, :integer)
+    field(:qdgc, :string)
     field(:notes, :string)
+    field(:legacy_metadata, :map, default: %{})
 
     has_many(:sites, CbcData.ReferenceData.Site)
     has_many(:site_surveys, CbcData.Surveys.SiteSurvey)
@@ -18,8 +26,23 @@ defmodule CbcData.ReferenceData.Location do
 
   def changeset(location, attrs) do
     location
-    |> cast(attrs, [:name, :nickname, :legacy_location_id, :coordinates, :notes])
+    |> cast(attrs, [
+      :name,
+      :nickname,
+      :legacy_location_id,
+      :coordinates,
+      :latitude_width,
+      :longitude_width,
+      :altitude,
+      :amplitude,
+      :map_name,
+      :map_zoom,
+      :qdgc,
+      :notes,
+      :legacy_metadata
+    ])
     |> validate_required([:name])
+    |> validate_number(:map_zoom, greater_than_or_equal_to: 0)
   end
 end
 
@@ -33,11 +56,19 @@ defmodule CbcData.ReferenceData.Site do
     field(:resolution_status, :string, default: "pending")
     field(:legacy_latitude, :float)
     field(:legacy_longitude, :float)
+    field(:coordinates, Geo.PostGIS.Geometry)
+    field(:water_body, :string)
+    field(:river_system, :string)
+    field(:legacy_province, :string)
+    field(:contact_text, :string)
+    field(:comments, :string)
     field(:notes, :string)
+    field(:legacy_metadata, :map, default: %{})
 
     belongs_to(:location, CbcData.ReferenceData.Location)
     has_many(:legacy_site_refs, CbcData.ReferenceData.LegacySiteRef)
     has_many(:site_surveys, CbcData.Surveys.SiteSurvey)
+    has_many(:site_inspections, CbcData.Surveys.SiteInspection)
     has_many(:agent_releases, CbcData.Surveys.AgentRelease)
     has_many(:site_contacts, CbcData.ReferenceData.SiteContact)
 
@@ -53,7 +84,14 @@ defmodule CbcData.ReferenceData.Site do
       :resolution_status,
       :legacy_latitude,
       :legacy_longitude,
-      :notes
+      :coordinates,
+      :water_body,
+      :river_system,
+      :legacy_province,
+      :contact_text,
+      :comments,
+      :notes,
+      :legacy_metadata
     ])
     |> validate_required([:name])
     |> validate_inclusion(:resolution_status, ~w(verified pending conflict))
@@ -186,16 +224,48 @@ defmodule CbcData.ReferenceData.Weed do
     field(:common_name, :string)
     field(:scientific_name, :string)
 
+    belongs_to(:survey_protocol, CbcData.ReferenceData.SurveyProtocol)
+
+    has_many(:aliases, CbcData.ReferenceData.WeedAlias, foreign_key: :weed_id)
     has_many(:weed_surveys, CbcData.Surveys.WeedSurvey)
     has_many(:coverage_estimates, CbcData.Surveys.CoverageEstimate)
     has_many(:other_weeds_present, CbcData.Surveys.OtherWeedPresent)
+    has_many(:site_inspection_weeds, CbcData.Surveys.SiteInspectionWeed)
 
     timestamps(type: :utc_datetime_usec)
   end
 
   def changeset(weed, attrs) do
     weed
-    |> cast(attrs, [:common_name, :scientific_name])
+    |> cast(attrs, [:common_name, :scientific_name, :survey_protocol_id])
+  end
+end
+
+defmodule CbcData.ReferenceData.WeedAlias do
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  @types ~w(common scientific legacy)
+
+  schema "weed_aliases" do
+    field(:alias, :string)
+    field(:alias_type, :string)
+    field(:source, :string)
+
+    belongs_to(:weed, CbcData.ReferenceData.Weed)
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  def types, do: @types
+
+  def changeset(alias_record, attrs) do
+    alias_record
+    |> cast(attrs, [:weed_id, :alias, :alias_type, :source])
+    |> validate_required([:weed_id, :alias, :alias_type])
+    |> validate_inclusion(:alias_type, @types)
+    |> foreign_key_constraint(:weed_id)
+    |> unique_constraint([:weed_id, :alias, :alias_type])
   end
 end
 
@@ -207,6 +277,9 @@ defmodule CbcData.ReferenceData.Agent do
     field(:common_name, :string)
     field(:scientific_name, :string)
 
+    belongs_to(:observation_protocol, CbcData.ReferenceData.SurveyProtocol)
+
+    has_many(:aliases, CbcData.ReferenceData.AgentAlias, foreign_key: :agent_id)
     has_many(:agent_releases, CbcData.Surveys.AgentRelease)
     has_many(:site_survey_agents, CbcData.Surveys.SiteSurveyAgent)
     has_many(:moth_observations, CbcData.Surveys.MothObservation)
@@ -220,7 +293,35 @@ defmodule CbcData.ReferenceData.Agent do
 
   def changeset(agent, attrs) do
     agent
-    |> cast(attrs, [:common_name, :scientific_name])
+    |> cast(attrs, [:common_name, :scientific_name, :observation_protocol_id])
+  end
+end
+
+defmodule CbcData.ReferenceData.AgentAlias do
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  @types ~w(common scientific legacy)
+
+  schema "agent_aliases" do
+    field(:alias, :string)
+    field(:alias_type, :string)
+    field(:source, :string)
+
+    belongs_to(:agent, CbcData.ReferenceData.Agent)
+
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  def types, do: @types
+
+  def changeset(alias_record, attrs) do
+    alias_record
+    |> cast(attrs, [:agent_id, :alias, :alias_type, :source])
+    |> validate_required([:agent_id, :alias, :alias_type])
+    |> validate_inclusion(:alias_type, @types)
+    |> foreign_key_constraint(:agent_id)
+    |> unique_constraint([:agent_id, :alias, :alias_type])
   end
 end
 

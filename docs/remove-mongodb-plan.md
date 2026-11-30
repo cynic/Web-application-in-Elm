@@ -78,6 +78,40 @@ attachments; no new Mongo document is required when the SQL backend is active.
 
 ---
 
+## Slice 1.5 — Schema revision and survey-form contract
+
+**Goal:** Align the schema and forms with the actual CBC workbook before
+continuing with edit/delete and ETL work.
+
+See `docs/data-issues.md` for the issue register and prevalence data.
+
+### Checklist
+
+- [x] Add `site_inspections` and `site_inspection_weeds` with explicit
+      `present` / `absent` / `not_recorded` status.
+- [x] Allow an optional PostGIS point on Sites.
+- [x] Add site and location metadata fields required by the workbook.
+- [x] Add `site_surveys.data_capturer` and `legacy_site_id`.
+- [x] Allow coverage estimates to preserve raw/bounded source values.
+- [x] Add `weed_survey_agents`.
+- [x] Add release year and legacy agent/contact fields to agent releases.
+- [x] Add per-plant scars, mines, mite/mirid damage, and raw damage notes.
+- [x] Add WH survey notes and quadrat numbers.
+- [x] Add agent-presence booleans and pathogen names.
+- [x] Add photo caption/source metadata and legacy image numbers.
+- [x] Add survey protocols, weed/agent protocol references, and aliases.
+- [ ] Add separate form pages with shared components.
+- [ ] Add controlled weed/agent selectors backed by aliases.
+- [ ] Add server-side validation and adapter tests for every form.
+- [x] Commit the schema revision.
+- [ ] Commit the form-contract implementation.
+
+**Acceptance:** New forms capture the fields needed by the normalized schema,
+support explicit weed absence, use controlled reference data, and preserve the
+workbook’s legacy distinctions without forcing legacy fields into new forms.
+
+---
+
 ## Slice 2 — Document edit, delete, and attachment updates
 
 **Goal:** SQL records can be managed from the existing document page.
