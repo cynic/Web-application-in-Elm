@@ -1,5 +1,6 @@
 defmodule FluffyWeb.PageController do
   require Logger
+  alias CbcData.FormOptions
   alias FluffyWeb.ControllerHelpers
   alias WaterWeeds.MongoDBClient
   use FluffyWeb, :controller
@@ -287,6 +288,240 @@ defmodule FluffyWeb.PageController do
   def uploading(conn, _params) do
     # This skips the "app" layout (and in fact, that layout has been removed from the layouts folder)
     render(conn, :home, layout: false, js_file: conn.private[:javascript])
+  end
+
+  def survey_forms(conn, _params) do
+    render(conn, :home,
+      layout: false,
+      js_file: "survey_forms",
+      form_options: FormOptions.all(),
+      profile: get_session(conn, :profile)
+    )
+  end
+
+  def create_site_inspection(conn, params) do
+    with {:ok, site_id} <- parse_integer(params["siteId"]),
+         {:ok, inspected_on} <- parse_required_date(params["inspectedOn"] || params["date"]),
+         {:ok, observations} <- decode_observations(params["weeds"]) do
+      attrs = %{
+        site_id: site_id,
+        inspected_on: inspected_on,
+        comments: present_string(params["comments"])
+      }
+
+      case CbcData.Surveys.create_site_inspection_bundle(
+             attrs,
+             observations,
+             audit_for(conn)
+           ) do
+        {:ok, inspection} ->
+          conn
+          |> put_status(:ok)
+          |> json(%{status: "success", id: to_string(inspection.id)})
+
+        {:error, changeset} ->
+          form_error(conn, "Could not save site inspection", changeset)
+      end
+    else
+      {:error, reason} -> form_error(conn, "Invalid site inspection", reason)
+    end
+  end
+
+  def create_survey(conn, params) do
+    with {:ok, site_id} <- parse_integer(params["siteId"]),
+         {:ok, surveyed_on} <- parse_required_date(params["surveyedOn"] || params["date"]),
+         {:ok, rows} <- decode_survey_rows(params["rows"]) do
+      actor = audit_actor(conn)
+
+      attrs = %{
+        site_id: site_id,
+        surveyed_on: surveyed_on,
+        survey_year: surveyed_on.year,
+        date_precision: "exact",
+        survey_type: present_string(params["surveyType"]),
+        notes: present_string(params["notes"]),
+        weather: present_string(params["weather"]),
+        data_capturer: present_string(params["dataCapturer"]) || actor,
+        created_by: actor,
+        updated_by: actor,
+        source: "web"
+      }
+
+      case CbcData.Surveys.create_survey_bundle(attrs, rows, audit_for(conn)) do
+        {:ok, survey} ->
+          conn
+          |> put_status(:ok)
+          |> json(%{status: "success", id: to_string(survey.id)})
+
+        {:error, changeset} ->
+          form_error(conn, "Could not save survey", changeset)
+      end
+    else
+      {:error, reason} -> form_error(conn, "Invalid survey", reason)
+    end
+  end
+
+  defp decode_observations(nil), do: {:ok, []}
+
+  defp decode_observations(value) do
+    with {:ok, observations} <- decode_list(value) do
+      {:ok,
+       Enum.map(observations, fn observation ->
+         %{
+           weed_id: get_param(observation, "weedId"),
+           status: get_param(observation, "status"),
+           notes: present_string(get_param(observation, "notes"))
+         }
+       end)}
+    end
+  end
+
+  defp decode_survey_rows(nil), do: {:ok, []}
+
+  defp decode_survey_rows(value) do
+    with {:ok, rows} <- decode_list(value),
+         {:ok, rows} <- normalize_survey_rows(rows) do
+      if rows == [] do
+        {:error, :no_weed_rows}
+      else
+        weed_ids = Enum.map(rows, & &1.weed_id)
+
+        if length(weed_ids) == length(Enum.uniq(weed_ids)) do
+          {:ok, rows}
+        else
+          {:error, :duplicate_weed}
+        end
+      end
+    end
+  end
+
+  defp normalize_survey_rows(rows) do
+    rows
+    |> Enum.reduce_while({:ok, []}, fn row, {:ok, acc} ->
+      with {:ok, weed_id} <- parse_integer(get_param(row, "weedId")),
+           {:ok, kind} <- CbcData.Surveys.weed_kind_for(weed_id),
+           {:ok, coverage} <- parse_coverage(get_param(row, "coverage")),
+           {:ok, agent_id} <- parse_optional_integer(get_param(row, "agentId")) do
+        normalized = %{
+          weed_id: weed_id,
+          kind: kind,
+          percentage_cover: coverage.percentage_cover,
+          raw_value: coverage.raw_value,
+          agent_id: agent_id,
+          notes: present_string(get_param(row, "notes"))
+        }
+
+        {:cont, {:ok, [normalized | acc]}}
+      else
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, Enum.reverse(rows)}
+      error -> error
+    end
+  end
+
+  defp decode_list(value) when is_list(value), do: {:ok, value}
+
+  defp decode_list(value) when is_binary(value) do
+    case Jason.decode(value) do
+      {:ok, decoded} when is_list(decoded) -> {:ok, decoded}
+      _ -> {:error, :invalid_list}
+    end
+  end
+
+  defp decode_list(_value), do: {:error, :invalid_list}
+
+  defp get_param(map, key) when is_map(map), do: Map.get(map, key)
+
+  defp get_param(_map, _key), do: nil
+
+  defp parse_integer(value) when is_integer(value), do: {:ok, value}
+
+  defp parse_integer(value) when is_binary(value) do
+    case Integer.parse(String.trim(value)) do
+      {integer, ""} -> {:ok, integer}
+      _ -> {:error, :invalid_id}
+    end
+  end
+
+  defp parse_integer(_value), do: {:error, :invalid_id}
+
+  defp parse_optional_integer(nil), do: {:ok, nil}
+  defp parse_optional_integer(""), do: {:ok, nil}
+  defp parse_optional_integer(value), do: parse_integer(value)
+
+  defp parse_required_date(value) do
+    case ControllerHelpers.parse_date_string(value) do
+      %Date{} = date -> {:ok, date}
+      _ -> {:error, :invalid_date}
+    end
+  end
+
+  defp parse_coverage(nil), do: {:ok, %{percentage_cover: nil, raw_value: nil}}
+  defp parse_coverage(""), do: {:ok, %{percentage_cover: nil, raw_value: nil}}
+
+  defp parse_coverage(value) when is_binary(value) do
+    value = String.trim(value)
+
+    if value == "" do
+      {:ok, %{percentage_cover: nil, raw_value: nil}}
+    else
+      case Float.parse(value) do
+        {number, ""} ->
+          {:ok, %{percentage_cover: Decimal.from_float(number), raw_value: nil}}
+
+        _ ->
+          {:ok, %{percentage_cover: nil, raw_value: value}}
+      end
+    end
+  end
+
+  defp parse_coverage(_value), do: {:error, :invalid_coverage}
+
+  defp present_string(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp present_string(_value), do: nil
+
+  defp audit_actor(conn) do
+    case get_session(conn, :profile) do
+      nil -> nil
+      profile -> Map.get(profile, :email)
+    end
+  end
+
+  defp audit_for(conn) do
+    %{source: "web", actor_email: audit_actor(conn)}
+  end
+
+  defp form_error(conn, message, reason) do
+    fields =
+      case reason do
+        %Ecto.Changeset{} = changeset ->
+          Enum.map(changeset.errors, fn {field, {detail, _opts}} ->
+            "#{field}: #{detail}"
+          end)
+
+        atom when is_atom(atom) ->
+          [Atom.to_string(atom)]
+
+        _ ->
+          []
+      end
+
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{
+      error: message,
+      message: if(fields == [], do: inspect(reason), else: Enum.join(fields, ", ")),
+      fields: fields
+    })
   end
 
   def sites(conn, _params) do

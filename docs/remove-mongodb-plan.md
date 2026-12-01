@@ -116,11 +116,16 @@ See `docs/data-issues.md` for the issue register and prevalence data.
 - [x] Add agent-presence booleans and pathogen names.
 - [x] Add photo caption/source metadata and legacy image numbers.
 - [x] Add survey protocols, weed/agent protocol references, and aliases.
-- [ ] Add separate form pages with shared components.
-- [ ] Add controlled weed/agent selectors backed by aliases and agent codes.
-- [ ] Add server-side validation and adapter tests for every form.
+- [x] Add shared form components, tabbed form shell, site-inspection form, and
+      survey weeds/agents form.
+- [ ] Add water-hyacinth, agent-release, and site-administration forms.
+- [x] Add controlled site, weed, and agent selectors backed by reference data
+      and agent codes.
+- [x] Add server-side validation and adapter tests for the core forms.
+- [ ] Add server-side validation and adapter tests for the remaining forms.
 - [x] Commit the schema revision.
-- [ ] Commit the form-contract implementation.
+- [x] Commit the core form-contract implementation.
+- [ ] Commit the remaining forms.
 
 **Acceptance:** New forms capture the fields needed by the normalized schema,
 support explicit weed absence, use controlled reference data, and preserve the

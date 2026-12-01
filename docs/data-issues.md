@@ -183,11 +183,11 @@ geometries, they can be imported as internal reference data.
 
 Separate forms with shared components:
 
-1. Site inspection — site/locality, date, weed presence/absence.
-2. Survey weeds and agents — survey header, weeds, and biocontrol agent codes.
-3. Water hyacinth survey — WH header, quadrats, plant measurements, agents.
-4. Agent release — BAR release details.
-5. Site administration — site/locality only; no hierarchy form.
+1. Site inspection — implemented.
+2. Survey weeds and agents — implemented.
+3. Water hyacinth survey — pending.
+4. Agent release — pending.
+5. Site administration — pending; site/locality only, no hierarchy form.
 
 ## Species/protocol rule
 

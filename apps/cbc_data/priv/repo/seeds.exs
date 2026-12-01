@@ -272,4 +272,61 @@ case Repo.get_by(SiteSurvey, legacy_survey_id: "seed-1") do
     :ok
 end
 
+# Reference data used by the survey forms.
+for name <- ["Azolla", "Water hyacinth", "Salvinia molesta", "Parrot's feather", "Water lettuce"] do
+  case Repo.get_by(Weed, common_name: name) || Repo.get_by(Weed, scientific_name: name) do
+    nil -> ReferenceData.create(Weed, %{common_name: name}, audit)
+    existing -> {:ok, existing}
+  end
+end
+
+for {id, name} <- [
+      {1, "Stenopelmus"},
+      {2, "Cyrtobagous"},
+      {3, "Lysathia"},
+      {4, "Neochetina eichorniae"},
+      {5, "Neohydronomus"},
+      {6, "Neochetina bruchi"},
+      {7, "Hydrelia"},
+      {8, "Eccritotarsus catarinensis (Peru)"},
+      {9, "Niphograpta albiguttalis"},
+      {10, "Orthogalumna terebrantis"},
+      {11, "Cercospora sp."},
+      {12, "Acremonium zonatum"},
+      {13, "Neochetina sp."},
+      {14, "Aceria"},
+      {15, "Alternaria"},
+      {16, "Eccritotarsus catarinensis (Brazil)"},
+      {17, "Neochetina spp"},
+      {18, "Eccritotarsus catarinensis (strain?)"},
+      {19, "Megamellus scutellaris"}
+    ] do
+  case Repo.get_by(Agent, legacy_control_agent_id: id) ||
+         Repo.get_by(Agent, common_name: name) ||
+         Repo.get_by(Agent, scientific_name: name) do
+    nil ->
+      ReferenceData.create(
+        Agent,
+        %{
+          common_name: name,
+          code: Integer.to_string(id),
+          legacy_control_agent_id: id
+        },
+        audit
+      )
+
+    existing ->
+      if is_nil(existing.legacy_control_agent_id) do
+        existing
+        |> Ecto.Changeset.change(%{
+          code: Integer.to_string(id),
+          legacy_control_agent_id: id
+        })
+        |> Repo.update()
+      else
+        {:ok, existing}
+      end
+  end
+end
+
 IO.puts("CBC seed data is ready.")

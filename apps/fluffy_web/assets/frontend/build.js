@@ -5,7 +5,7 @@ const isProduction = process.env.MIX_ENV === "prod"
 
 async function watch() {
   const ctx = await esbuild.context({
-    entryPoints: ['csvupload.js', 'contact.js', 'home.js', 'publish_data.js', 'surveys.js', 'combined_surveys.js', 'uploading_data.js', 'sign_up.js', 'records.js', 'continents.js', 'upload_page.js', 'help.js', 'countries.js', 'implementers.js', 'survey_details.js'],
+    entryPoints: ['csvupload.js', 'contact.js', 'home.js', 'publish_data.js', 'surveys.js', 'combined_surveys.js', 'uploading_data.js', 'survey_forms.js', 'sign_up.js', 'records.js', 'continents.js', 'upload_page.js', 'help.js', 'countries.js', 'implementers.js', 'survey_details.js'],
     bundle: true,
     outdir: '../../priv/static/js',
     format: 'esm',
@@ -20,7 +20,7 @@ async function watch() {
 
 async function build() {
   await esbuild.build({
-    entryPoints: ['csvupload.js', 'contact.js', 'home.js', 'publish_data.js', 'surveys.js', 'combined_surveys.js', 'uploading_data.js', 'sign_up.js', 'records.js', 'continents.js', 'upload_page.js', 'help.js', 'countries.js', 'implementers.js', 'survey_details.js'],
+    entryPoints: ['csvupload.js', 'contact.js', 'home.js', 'publish_data.js', 'surveys.js', 'combined_surveys.js', 'uploading_data.js', 'survey_forms.js', 'sign_up.js', 'records.js', 'continents.js', 'upload_page.js', 'help.js', 'countries.js', 'implementers.js', 'survey_details.js'],
     bundle: true,
     minify: true,
     outdir: '../js',

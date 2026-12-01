@@ -51,7 +51,7 @@ defmodule FluffyWeb.Router do
     get("/image/:id", MongoDBController, :get_image)
     get("/publication/:id", MongoDBController, :get_publication)
     get("/surveys", PageController, :home, private: %{:javascript => "surveys"})
-    get "/surveys/:survey_id", PageController, :home, private: %{javascript: "survey_details"}
+    get("/surveys/:survey_id", PageController, :home, private: %{javascript: "survey_details"})
     # Separate combined survey listing; cards open the enriched SurveyDetails view.
     get("/combined", PageController, :home, private: %{:javascript => "combined_surveys"})
   end
@@ -59,8 +59,16 @@ defmodule FluffyWeb.Router do
   scope "/", FluffyWeb do
     # Requires authentication
     pipe_through([:browser, :authenticated])
-    get("/uploading", PageController, :home, private: %{:javascript => "uploading_data"})
+    get("/uploading", PageController, :survey_forms, private: %{:javascript => "survey_forms"})
     post("/uploading", PageController, :upload)
+    post("/uploading/site-inspection", PageController, :create_site_inspection)
+    post("/uploading/survey-weeds-agents", PageController, :create_survey)
+
+    get("/uploading/legacy", PageController, :uploading,
+      private: %{:javascript => "uploading_data"}
+    )
+
+    post("/uploading/legacy", PageController, :upload)
     get("/csvupload", PageController, :home, private: %{:javascript => "csvupload"})
     post("/csvupload", MongoDBController, :upload_csv)
     get("/uploadpage", PageController, :home, private: %{:javascript => "upload_page"})
@@ -134,7 +142,7 @@ defmodule FluffyWeb.Router do
 
     post("/contact", ContactController, :create)
 
-    get "/query/surveys/:survey_id", QueryController, :survey_details
+    get("/query/surveys/:survey_id", QueryController, :survey_details)
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

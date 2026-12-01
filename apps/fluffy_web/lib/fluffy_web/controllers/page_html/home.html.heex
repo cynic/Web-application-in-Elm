@@ -4,18 +4,18 @@
   </div>
 <% end %>
 
-<% IO.inspect(@profile, label: "Profile Data") %>
-
 <div id="myapp"></div>
 <script type="module">
   <%= raw "import { start_elm } from \"/js/" <> @js_file <> ".js\";" %>
   const params = new URLSearchParams(window.location.search);
   const collection = params.get("collection");
+  const formOptions = <%= raw(Jason.encode!(assigns[:form_options] || %{}) |> String.replace("</", "<\\/")) %>;
   
   const flags = {
     baseUrl: window.location.origin,
     csrfToken: document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-    collection: collection || ""
+    collection: collection || "",
+    formOptions: formOptions
   };
   function validateFlags(flags) {
     if (!flags) return "Flags are missing";
@@ -31,6 +31,10 @@
     if (typeof flags.collection !== "string") {
       return "collection must be a string";
       }
+
+    if (typeof flags.formOptions !== "object" || flags.formOptions === null) {
+      return "formOptions must be an object";
+    }
 
     return null;
   }

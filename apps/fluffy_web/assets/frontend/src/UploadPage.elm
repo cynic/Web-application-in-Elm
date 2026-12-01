@@ -27,7 +27,6 @@ view _ =
             , p [ class "upload-page-description" ]
                 [ text "Choose how you would like to add survey information to FluffyWeb." ]
             ]
-
         , section [ class "upload-illustration-section" ]
             [ img
                 [ src "/images/upload-illustration.jpg"
@@ -36,7 +35,6 @@ view _ =
                 ]
                 []
             ]
-
         , section [ class "upload-options-panel" ]
             [ div [ class "upload-options-intro" ]
                 [ h2 []
@@ -44,16 +42,14 @@ view _ =
                 , p []
                     [ text "Select the option that best matches the amount of survey data you want to add." ]
                 ]
-
             , div [ class "upload-options-grid" ]
                 [ uploadOption
                     "upload-option-form"
                     "/images/form-icon.png"
-                    "Online Form"
-                    "Best for entering one survey at a time using the guided data-entry form."
-                    "Fill in Online Form"
+                    "Online Forms"
+                    "Best for entering site inspections and survey weed/agent observations one record at a time."
+                    "Open Data Forms"
                     "/uploading"
-
                 , uploadOption
                     "upload-option-csv"
                     "/images/csv-icon.png"
@@ -66,7 +62,10 @@ view _ =
         ]
 
 
+
 -- UPLOAD OPTION CARD
+
+
 uploadOption :
     String
     -> String
@@ -85,13 +84,10 @@ uploadOption optionClass iconPath titleText description buttonText destination =
                 ]
                 []
             ]
-
         , h2 [ class "upload-option-title" ]
             [ text titleText ]
-
         , p [ class "upload-option-description" ]
             [ text description ]
-
         , a
             [ href destination
             , class "upload-option-action"
@@ -103,6 +99,7 @@ uploadOption optionClass iconPath titleText description buttonText destination =
         ]
 
 
+
 -- UPDATE
 
 
@@ -111,12 +108,14 @@ update _ model =
     ( model, Cmd.none )
 
 
+
 -- INIT
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
     ( (), Cmd.none )
+
 
 
 -- SUBSCRIPTIONS

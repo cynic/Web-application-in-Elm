@@ -8,6 +8,7 @@ const path = require("path")
 module.exports = {
   content: [
     "./js/**/*.js",
+    "./frontend/src/**/*.elm",
     "../lib/fluffy_web.ex",
     "../lib/fluffy_web/**/*.*ex"
   ],

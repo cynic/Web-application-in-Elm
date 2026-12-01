@@ -188,6 +188,76 @@ defmodule CbcData.Surveys do
     )
   end
 
+  @doc """
+  Creates a site inspection and its explicit weed observations atomically.
+  """
+  def create_site_inspection_bundle(attrs, observations, audit \\ %{}) do
+    multi =
+      Ecto.Multi.new()
+      |> Ecto.Multi.insert(
+        :site_inspection,
+        SiteInspection.changeset(%SiteInspection{}, attrs)
+      )
+      |> Audit.multi(:site_inspection, audit_attrs(audit, "insert", "site_inspection"))
+
+    multi =
+      observations
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {observation, index}, multi ->
+        key = :"site_inspection_weed_#{index}"
+
+        multi
+        |> Ecto.Multi.insert(key, fn %{site_inspection: inspection} ->
+          observation
+          |> Map.put(:site_inspection_id, inspection.id)
+          |> then(&SiteInspectionWeed.changeset(%SiteInspectionWeed{}, &1))
+        end)
+        |> Audit.multi(key, audit_attrs(audit, "insert", "site_inspection_weed"))
+      end)
+
+    case Repo.transaction(multi) do
+      {:ok, %{site_inspection: inspection}} -> {:ok, inspection}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  @doc """
+  Creates a survey, its weed rows, coverage estimates, and per-weed agent links.
+
+  Rows must be normalized maps with `:weed_id`, `:kind`, and optional
+  `:percentage_cover`, `:raw_value`, `:agent_id`, and `:notes`.
+  """
+  def create_survey_bundle(attrs, rows, audit \\ %{}) do
+    multi =
+      Ecto.Multi.new()
+      |> Ecto.Multi.insert(:site_survey, SiteSurvey.changeset(%SiteSurvey{}, attrs))
+      |> Audit.multi(:site_survey, audit_attrs(audit, "insert", "site_survey"))
+
+    multi =
+      rows
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {row, index}, multi ->
+        add_survey_row(multi, row, index, audit)
+      end)
+
+    case Repo.transaction(multi) do
+      {:ok, %{site_survey: survey}} -> {:ok, survey}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  def weed_kind_for(weed_id) when is_integer(weed_id) do
+    case Repo.get(Weed, weed_id) do
+      nil ->
+        {:error, :unknown_weed}
+
+      weed ->
+        {:ok, infer_kind(weed.common_name || weed.scientific_name)}
+    end
+  end
+
+  def weed_kind_for(_weed_id), do: {:error, :unknown_weed}
+
   def create_coverage_estimate(attrs, audit \\ %{}) do
     insert_one(
       :coverage_estimate,
@@ -606,18 +676,33 @@ defmodule CbcData.Surveys do
 
   defp present_string(_value), do: nil
 
-  defp infer_kind(name) do
+  def infer_kind(nil), do: "other"
+
+  def infer_kind(name) when is_binary(name) do
     name = String.downcase(name)
 
     cond do
-      String.contains?(name, "hyacinth") -> "water_hyacinth"
-      String.contains?(name, "lettuce") -> "water_lettuce"
-      String.contains?(name, "salvinia") -> "salvinia"
-      String.contains?(name, "azolla") -> "azolla"
-      String.contains?(name, "parrot") -> "parrots_feather"
-      true -> "other"
+      String.contains?(name, "hyacinth") or String.contains?(name, "eichhornia") ->
+        "water_hyacinth"
+
+      String.contains?(name, "lettuce") or String.contains?(name, "stratiotes") ->
+        "water_lettuce"
+
+      String.contains?(name, "salvinia") ->
+        "salvinia"
+
+      String.contains?(name, "azolla") ->
+        "azolla"
+
+      String.contains?(name, "parrot") ->
+        "parrots_feather"
+
+      true ->
+        "other"
     end
   end
+
+  def infer_kind(_name), do: "other"
 
   defp insert_one(key, changeset, audit, entity_type) do
     Ecto.Multi.new()
@@ -634,5 +719,74 @@ defmodule CbcData.Surveys do
       {:ok, %{^key => entity}} -> {:ok, entity}
       {:error, _step, changeset, _changes} -> {:error, changeset}
     end
+  end
+
+  defp add_survey_row(multi, row, index, audit) do
+    weed_key = :"weed_survey_#{index}"
+
+    multi
+    |> Ecto.Multi.insert(weed_key, fn %{site_survey: survey} ->
+      WeedSurvey.changeset(%WeedSurvey{}, %{
+        site_survey_id: survey.id,
+        weed_id: row.weed_id,
+        kind: row.kind,
+        notes: Map.get(row, :notes)
+      })
+    end)
+    |> Audit.multi(weed_key, audit_attrs(audit, "insert", "weed_survey"))
+    |> add_coverage_estimate(row, weed_key, index, audit)
+    |> add_weed_survey_agent(row, weed_key, index, audit)
+  end
+
+  defp add_coverage_estimate(multi, row, weed_key, index, audit) do
+    if is_nil(Map.get(row, :percentage_cover)) and is_nil(Map.get(row, :raw_value)) do
+      multi
+    else
+      coverage_key = :"coverage_estimate_#{index}"
+
+      multi
+      |> Ecto.Multi.insert(coverage_key, fn %{^weed_key => weed_survey} ->
+        CoverageEstimate.changeset(%CoverageEstimate{}, %{
+          site_survey_id: weed_survey.site_survey_id,
+          weed_id: weed_survey.weed_id,
+          percentage_cover: Map.get(row, :percentage_cover),
+          raw_value: Map.get(row, :raw_value)
+        })
+      end)
+      |> Audit.multi(
+        coverage_key,
+        audit_attrs(audit, "insert", "coverage_estimate")
+      )
+    end
+  end
+
+  defp add_weed_survey_agent(multi, row, weed_key, index, audit) do
+    case Map.get(row, :agent_id) do
+      nil ->
+        multi
+
+      agent_id ->
+        agent_key = :"weed_survey_agent_#{index}"
+
+        multi
+        |> Ecto.Multi.insert(agent_key, fn %{^weed_key => weed_survey} ->
+          WeedSurveyAgent.changeset(%WeedSurveyAgent{}, %{
+            weed_survey_id: weed_survey.id,
+            agent_id: agent_id,
+            notes: Map.get(row, :agent_notes) || Map.get(row, :notes)
+          })
+        end)
+        |> Audit.multi(
+          agent_key,
+          audit_attrs(audit, "insert", "weed_survey_agent")
+        )
+    end
+  end
+
+  defp audit_attrs(audit, action, entity_type) do
+    audit
+    |> Map.put_new(:source, "web")
+    |> Map.put_new(:action, action)
+    |> Map.put(:entity_type, entity_type)
   end
 end
