@@ -144,6 +144,8 @@ not `OldSiteID`, so some assignments will require manual/CBC review.
 
 - `site_inspections` header table; `site_inspection_weeds` with
   `present` / `absent` / `not_recorded` status.
+- `attachments.site_inspection_id` permits photos on site inspections.
+- `plant_observations.plant_number` identifies detailed WH plant readings.
 - Optional `sites.coordinates`.
 - Site fields: `water_body`, `river_system`, `legacy_province`,
   `legacy_country_id`, `legacy_region_id`, `legacy_municipality_id`, `qdgc`,
@@ -184,10 +186,12 @@ geometries, they can be imported as internal reference data.
 Separate forms with shared components:
 
 1. Site inspection — implemented.
-2. Survey weeds and agents — implemented.
-3. Water hyacinth survey — pending.
-4. Agent release — pending.
-5. Site administration — pending; site/locality only, no hierarchy form.
+2. Survey weeds and agents — implemented, including survey-level agents.
+3. Water hyacinth survey — implemented with quadrats, plant readings, and agent observations.
+4. Agent release — implemented with implementer and rearing-institute reference data.
+5. Site administration — implemented for create/edit; site/locality only, no hierarchy form.
+
+Photo attachments are supported on surveys, site inspections, and agent releases.
 
 ## Species/protocol rule
 

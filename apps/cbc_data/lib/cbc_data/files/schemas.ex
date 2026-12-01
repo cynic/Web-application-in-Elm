@@ -54,6 +54,7 @@ defmodule CbcData.Files.Attachment do
 
     belongs_to(:stored_file, CbcData.Files.StoredFile)
     belongs_to(:site_survey, CbcData.Surveys.SiteSurvey)
+    belongs_to(:site_inspection, CbcData.Surveys.SiteInspection)
     belongs_to(:agent_release, CbcData.Surveys.AgentRelease)
 
     timestamps(type: :utc_datetime_usec)
@@ -66,6 +67,7 @@ defmodule CbcData.Files.Attachment do
     |> cast(attrs, [
       :stored_file_id,
       :site_survey_id,
+      :site_inspection_id,
       :agent_release_id,
       :kind,
       :position,
@@ -78,14 +80,16 @@ defmodule CbcData.Files.Attachment do
     |> validate_single_owner()
     |> foreign_key_constraint(:stored_file_id)
     |> foreign_key_constraint(:site_survey_id)
+    |> foreign_key_constraint(:site_inspection_id)
     |> foreign_key_constraint(:agent_release_id)
     |> unique_constraint([:stored_file_id, :site_survey_id, :kind])
+    |> unique_constraint([:stored_file_id, :site_inspection_id, :kind])
     |> unique_constraint([:stored_file_id, :agent_release_id, :kind])
   end
 
   defp validate_single_owner(changeset) do
     owners =
-      [:site_survey_id, :agent_release_id]
+      [:site_survey_id, :site_inspection_id, :agent_release_id]
       |> Enum.count(&(not is_nil(get_field(changeset, &1))))
 
     if owners == 1 do

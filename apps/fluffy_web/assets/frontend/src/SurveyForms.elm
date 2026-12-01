@@ -1,57 +1,33 @@
 module SurveyForms exposing (main)
 
+import AgentReleaseForm
 import Browser
+import File exposing (File)
 import Html exposing (Html, div, h2, input, p, section, span, text)
 import Html.Attributes exposing (class, type_, value)
 import Html.Events exposing (onInput, onSubmit)
 import Http
 import Json.Decode as D
 import Json.Encode as E
+import SiteForm
 import SurveyFormComponents as C
+import SurveyFormHttp as FormHttp
+import SurveyFormOptions as Options exposing (AgentOption, FormOptions, SiteOption, WeedOption)
+import WaterHyacinthForm
 
 
 type Form
     = SiteInspection
     | SurveyWeedsAgents
+    | WaterHyacinth
+    | AgentRelease
+    | SiteAdmin
 
 
 type alias Flags =
     { csrfToken : String
     , baseUrl : String
     , formOptions : FormOptions
-    }
-
-
-type alias FormOptions =
-    { sites : List SiteOption
-    , weeds : List WeedOption
-    , siteInspectionWeeds : List WeedOption
-    , agents : List AgentOption
-    , surveyTypes : List String
-    }
-
-
-type alias SiteOption =
-    { id : Int
-    , name : String
-    , location : Maybe String
-    , legacySiteId : Maybe String
-    }
-
-
-type alias WeedOption =
-    { id : Int
-    , name : String
-    , scientificName : Maybe String
-    , kind : String
-    }
-
-
-type alias AgentOption =
-    { id : Int
-    , code : Maybe String
-    , name : String
-    , scientificName : Maybe String
     }
 
 
@@ -67,6 +43,8 @@ type alias SiteInspectionModel =
     , inspectedOn : String
     , comments : String
     , statuses : List WeedStatus
+    , photos : List File
+    , photoInputKey : Int
     , saving : Bool
     , error : Maybe String
     , success : Maybe String
@@ -89,6 +67,9 @@ type alias SurveyModel =
     , weather : String
     , notes : String
     , rows : List SurveyRow
+    , surveyAgentIds : List Int
+    , photos : List File
+    , photoInputKey : Int
     , saving : Bool
     , error : Maybe String
     , success : Maybe String
@@ -102,6 +83,9 @@ type alias Model =
     , options : FormOptions
     , siteInspection : SiteInspectionModel
     , survey : SurveyModel
+    , waterHyacinth : WaterHyacinthForm.Model
+    , agentRelease : AgentReleaseForm.Model
+    , siteForm : SiteForm.Model
     }
 
 
@@ -111,6 +95,8 @@ type Msg
     | SiDateChanged String
     | SiCommentsChanged String
     | SiStatusChanged Int String
+    | SiPhotosSelected (List File)
+    | SiRemovePhoto Int
     | SaveSiteInspection
     | SiteInspectionResponse (Result String Int)
     | SurveySiteChanged String
@@ -125,45 +111,14 @@ type Msg
     | RowCoverageChanged Int String
     | RowAgentChanged Int String
     | RowNotesChanged Int String
+    | ToggleSurveyAgent Int
+    | SurveyPhotosSelected (List File)
+    | SurveyRemovePhoto Int
     | SaveSurvey
     | SurveyResponse (Result String Int)
-
-
-siteDecoder : D.Decoder SiteOption
-siteDecoder =
-    D.map4 SiteOption
-        (D.field "id" D.int)
-        (D.field "name" D.string)
-        (D.field "location" (D.nullable D.string))
-        (D.field "legacySiteId" (D.nullable D.string))
-
-
-weedDecoder : D.Decoder WeedOption
-weedDecoder =
-    D.map4 WeedOption
-        (D.field "id" D.int)
-        (D.field "name" D.string)
-        (D.field "scientificName" (D.nullable D.string))
-        (D.field "kind" D.string)
-
-
-agentDecoder : D.Decoder AgentOption
-agentDecoder =
-    D.map4 AgentOption
-        (D.field "id" D.int)
-        (D.field "code" (D.nullable D.string))
-        (D.field "name" D.string)
-        (D.field "scientificName" (D.nullable D.string))
-
-
-formOptionsDecoder : D.Decoder FormOptions
-formOptionsDecoder =
-    D.map5 FormOptions
-        (D.field "sites" (D.list siteDecoder))
-        (D.field "weeds" (D.list weedDecoder))
-        (D.field "siteInspectionWeeds" (D.list weedDecoder))
-        (D.field "agents" (D.list agentDecoder))
-        (D.field "surveyTypes" (D.list D.string))
+    | WaterHyacinthMsg WaterHyacinthForm.Msg
+    | AgentReleaseMsg AgentReleaseForm.Msg
+    | SiteFormMsg SiteForm.Msg
 
 
 flagsDecoder : D.Decoder Flags
@@ -171,7 +126,7 @@ flagsDecoder =
     D.map3 Flags
         (D.field "csrfToken" D.string)
         (D.field "baseUrl" D.string)
-        (D.field "formOptions" formOptionsDecoder)
+        (D.field "formOptions" Options.decoder)
 
 
 initialRow : List WeedOption -> SurveyRow
@@ -207,6 +162,8 @@ init rawFlags =
                     , inspectedOn = ""
                     , comments = ""
                     , statuses = initialStatuses flags.formOptions.siteInspectionWeeds
+                    , photos = []
+                    , photoInputKey = 0
                     , saving = False
                     , error = Nothing
                     , success = Nothing
@@ -219,10 +176,16 @@ init rawFlags =
                     , weather = ""
                     , notes = ""
                     , rows = [ initialRow flags.formOptions.weeds ]
+                    , surveyAgentIds = []
+                    , photos = []
+                    , photoInputKey = 0
                     , saving = False
                     , error = Nothing
                     , success = Nothing
                     }
+              , waterHyacinth = WaterHyacinthForm.init flags.formOptions flags.csrfToken flags.baseUrl
+              , agentRelease = AgentReleaseForm.init flags.formOptions flags.csrfToken flags.baseUrl
+              , siteForm = SiteForm.init flags.formOptions flags.csrfToken flags.baseUrl
               }
             , Cmd.none
             )
@@ -234,6 +197,9 @@ init rawFlags =
               , options = emptyOptions
               , siteInspection = emptySiteInspection
               , survey = emptySurvey
+              , waterHyacinth = WaterHyacinthForm.init emptyOptions "" ""
+              , agentRelease = AgentReleaseForm.init emptyOptions "" ""
+              , siteForm = SiteForm.init emptyOptions "" ""
               }
             , Cmd.none
             )
@@ -243,8 +209,13 @@ emptyOptions : FormOptions
 emptyOptions =
     { sites = []
     , weeds = []
+    , waterHyacinthWeed = Nothing
     , siteInspectionWeeds = []
     , agents = []
+    , implementers = []
+    , rearingEntities = []
+    , plantPhenostages = []
+    , leafDamageScales = []
     , surveyTypes = []
     }
 
@@ -255,6 +226,8 @@ emptySiteInspection =
     , inspectedOn = ""
     , comments = ""
     , statuses = []
+    , photos = []
+    , photoInputKey = 0
     , saving = False
     , error = Just "Form configuration could not be loaded."
     , success = Nothing
@@ -270,6 +243,9 @@ emptySurvey =
     , weather = ""
     , notes = ""
     , rows = []
+    , surveyAgentIds = []
+    , photos = []
+    , photoInputKey = 0
     , saving = False
     , error = Just "Form configuration could not be loaded."
     , success = Nothing
@@ -314,6 +290,26 @@ update msg model =
             , Cmd.none
             )
 
+        SiPhotosSelected files ->
+            ( { model
+                | siteInspection =
+                    updateSiteInspection
+                        (\form -> { form | photos = form.photos ++ files })
+                        model.siteInspection
+              }
+            , Cmd.none
+            )
+
+        SiRemovePhoto index ->
+            ( { model
+                | siteInspection =
+                    updateSiteInspection
+                        (\form -> { form | photos = removeAt index form.photos })
+                        model.siteInspection
+              }
+            , Cmd.none
+            )
+
         SaveSiteInspection ->
             saveSiteInspection model
 
@@ -329,6 +325,8 @@ update msg model =
                                         , inspectedOn = ""
                                         , comments = ""
                                         , statuses = initialStatuses model.options.siteInspectionWeeds
+                                        , photos = []
+                                        , photoInputKey = form.photoInputKey + 1
                                         , saving = False
                                         , error = Nothing
                                         , success = Just "Site inspection saved."
@@ -400,6 +398,31 @@ update msg model =
         RowNotesChanged index value ->
             ( { model | survey = updateSurvey (updateRow index (\row -> { row | notes = value })) model.survey }, Cmd.none )
 
+        ToggleSurveyAgent agentId ->
+            ( { model
+                | survey =
+                    updateSurvey
+                        (\form ->
+                            { form
+                                | surveyAgentIds =
+                                    if List.member agentId form.surveyAgentIds then
+                                        List.filter (\id -> id /= agentId) form.surveyAgentIds
+
+                                    else
+                                        form.surveyAgentIds ++ [ agentId ]
+                            }
+                        )
+                        model.survey
+              }
+            , Cmd.none
+            )
+
+        SurveyPhotosSelected files ->
+            ( { model | survey = updateSurvey (\form -> { form | photos = form.photos ++ files }) model.survey }, Cmd.none )
+
+        SurveyRemovePhoto index ->
+            ( { model | survey = updateSurvey (\form -> { form | photos = removeAt index form.photos }) model.survey }, Cmd.none )
+
         SaveSurvey ->
             saveSurvey model
 
@@ -418,6 +441,9 @@ update msg model =
                                         , weather = ""
                                         , notes = ""
                                         , rows = [ initialRow model.options.weeds ]
+                                        , surveyAgentIds = []
+                                        , photos = []
+                                        , photoInputKey = form.photoInputKey + 1
                                         , saving = False
                                         , error = Nothing
                                         , success = Just "Survey saved."
@@ -443,6 +469,27 @@ update msg model =
                       }
                     , Cmd.none
                     )
+
+        WaterHyacinthMsg subMsg ->
+            let
+                ( form, command ) =
+                    WaterHyacinthForm.update model.baseUrl model.csrfToken model.options subMsg model.waterHyacinth
+            in
+            ( { model | waterHyacinth = form }, Cmd.map WaterHyacinthMsg command )
+
+        AgentReleaseMsg subMsg ->
+            let
+                ( form, command ) =
+                    AgentReleaseForm.update model.baseUrl model.csrfToken model.options subMsg model.agentRelease
+            in
+            ( { model | agentRelease = form }, Cmd.map AgentReleaseMsg command )
+
+        SiteFormMsg subMsg ->
+            let
+                ( form, command ) =
+                    SiteForm.update model.baseUrl model.csrfToken model.options subMsg model.siteForm
+            in
+            ( { model | siteForm = form }, Cmd.map SiteFormMsg command )
 
 
 updateSiteInspection : (SiteInspectionModel -> SiteInspectionModel) -> SiteInspectionModel -> SiteInspectionModel
@@ -523,7 +570,7 @@ saveSiteInspection model =
             { method = "POST"
             , url = model.baseUrl ++ "/uploading/site-inspection"
             , body =
-                Http.jsonBody
+                multipartBody
                     (E.object
                         [ ( "siteId", E.int (stringToInt form.siteId) )
                         , ( "inspectedOn", E.string form.inspectedOn )
@@ -531,6 +578,7 @@ saveSiteInspection model =
                         , ( "weeds", E.list identity observations )
                         ]
                     )
+                    form.photos
             , headers = [ Http.header "x-csrf-token" model.csrfToken ]
             , expect = Http.expectStringResponse SiteInspectionResponse decodeApiResponse
             , timeout = Nothing
@@ -586,7 +634,7 @@ saveSurvey model =
             { method = "POST"
             , url = model.baseUrl ++ "/uploading/survey-weeds-agents"
             , body =
-                Http.jsonBody
+                multipartBody
                     (E.object
                         [ ( "siteId", E.int (stringToInt form.siteId) )
                         , ( "surveyedOn", E.string form.surveyedOn )
@@ -595,14 +643,30 @@ saveSurvey model =
                         , ( "weather", E.string form.weather )
                         , ( "notes", E.string form.notes )
                         , ( "rows", E.list encodeRow form.rows )
+                        , ( "surveyAgentIds", E.list E.int form.surveyAgentIds )
                         ]
                     )
+                    form.photos
             , headers = [ Http.header "x-csrf-token" model.csrfToken ]
             , expect = Http.expectStringResponse SurveyResponse decodeApiResponse
             , timeout = Nothing
             , tracker = Nothing
             }
         )
+
+
+multipartBody : E.Value -> List File -> Http.Body
+multipartBody payload photos =
+    let
+        textParts =
+            [ Http.stringPart "payload" (E.encode 0 payload) ]
+
+        fileParts =
+            List.indexedMap
+                (\index file -> Http.filePart ("photos[" ++ String.fromInt index ++ "]") file)
+                photos
+    in
+    Http.multipartBody (textParts ++ fileParts)
 
 
 encodeRow : SurveyRow -> E.Value
@@ -666,6 +730,9 @@ view model =
             , div [ class "survey-tabs" ]
                 [ C.tabButton (model.active == SiteInspection) "Site inspection" (SelectForm SiteInspection)
                 , C.tabButton (model.active == SurveyWeedsAgents) "Survey weeds & agents" (SelectForm SurveyWeedsAgents)
+                , C.tabButton (model.active == WaterHyacinth) "Water hyacinth" (SelectForm WaterHyacinth)
+                , C.tabButton (model.active == AgentRelease) "Agent release" (SelectForm AgentRelease)
+                , C.tabButton (model.active == SiteAdmin) "Site administration" (SelectForm SiteAdmin)
                 ]
             , case model.active of
                 SiteInspection ->
@@ -673,6 +740,15 @@ view model =
 
                 SurveyWeedsAgents ->
                     viewSurvey model
+
+                WaterHyacinth ->
+                    Html.map WaterHyacinthMsg (WaterHyacinthForm.view model.waterHyacinth model.options)
+
+                AgentRelease ->
+                    Html.map AgentReleaseMsg (AgentReleaseForm.view model.agentRelease model.options)
+
+                SiteAdmin ->
+                    Html.map SiteFormMsg (SiteForm.view model.siteForm model.options)
             ]
         ]
 
@@ -711,6 +787,8 @@ viewSiteInspection model =
                     div [ class "survey-status-list" ]
                         (List.map viewWeedStatus form.statuses)
                 ]
+            , C.fileInput "Photos" form.photoInputKey SiPhotosSelected
+            , C.photoList form.photos SiRemovePhoto
             , div [ class "uploading-buttons" ]
                 [ C.submitButton form.saving "Save site inspection" "Saving…" ]
             ]
@@ -767,6 +845,13 @@ viewSurvey model =
                     (List.indexedMap (viewSurveyRow weedOptions agentOptions) form.rows)
                 , C.addButton "+ Add weed row" AddRow
                 ]
+            , div [ class "field" ]
+                [ Html.label [] [ text "Survey-level control agents" ]
+                , div [ class "survey-agent-checks" ]
+                    (List.map (viewSurveyAgentCheck form.surveyAgentIds) model.options.agents)
+                ]
+            , C.fileInput "Photos" form.photoInputKey SurveyPhotosSelected
+            , C.photoList form.photos SurveyRemovePhoto
             , div [ class "uploading-buttons" ]
                 [ C.submitButton form.saving "Save survey" "Saving…" ]
             ]
@@ -782,6 +867,11 @@ viewSurveyRow weedOptions agentOptions index row =
         , C.textField "Row notes" False row.notes "Optional" (RowNotesChanged index)
         , C.removeButton (RemoveRow index)
         ]
+
+
+viewSurveyAgentCheck : List Int -> AgentOption -> Html Msg
+viewSurveyAgentCheck selected agent =
+    C.checkboxField (agentLabel agent) (List.member agent.id selected) (ToggleSurveyAgent agent.id)
 
 
 siteLabel : SiteOption -> String

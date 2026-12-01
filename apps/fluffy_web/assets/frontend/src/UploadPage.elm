@@ -47,7 +47,7 @@ view _ =
                     "upload-option-form"
                     "/images/form-icon.png"
                     "Online Forms"
-                    "Best for entering site inspections and survey weed/agent observations one record at a time."
+                    "Best for site inspections, survey weeds/agents, water hyacinth, agent releases, and site records."
                     "Open Data Forms"
                     "/uploading"
                 , uploadOption

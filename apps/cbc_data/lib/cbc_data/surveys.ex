@@ -22,7 +22,15 @@ defmodule CbcData.Surveys do
   alias CbcData.Surveys.SiteSurveyAgent
   alias CbcData.Surveys.WeedSurvey
   alias CbcData.Surveys.WeedSurveyAgent
+  alias CbcData.Surveys.WhAgentSurvey
+  alias CbcData.Surveys.WhQuadratObservation
   alias CbcData.Surveys.WhSurvey
+  alias CbcData.Surveys.PlantObservation
+  alias CbcData.Surveys.WeevilObservation
+  alias CbcData.Surveys.MothObservation
+  alias CbcData.Surveys.MiteObservation
+  alias CbcData.Surveys.MiridObservation
+  alias CbcData.Surveys.PathogenObservation
 
   def list_site_surveys do
     SiteSurvey
@@ -74,13 +82,13 @@ defmodule CbcData.Surveys do
 
   def get_site_inspection!(id) do
     SiteInspection
-    |> preload([:site, site_inspection_weeds: :weed])
+    |> preload([:site, :attachments, site_inspection_weeds: :weed])
     |> Repo.get!(id)
   end
 
   def list_site_inspections do
     SiteInspection
-    |> preload([:site, :site_inspection_weeds])
+    |> preload([:site, :attachments, :site_inspection_weeds])
     |> order_by([i], desc: i.inspected_on, desc: i.id)
     |> Repo.all()
   end
@@ -227,7 +235,7 @@ defmodule CbcData.Surveys do
   Rows must be normalized maps with `:weed_id`, `:kind`, and optional
   `:percentage_cover`, `:raw_value`, `:agent_id`, and `:notes`.
   """
-  def create_survey_bundle(attrs, rows, audit \\ %{}) do
+  def create_survey_bundle(attrs, rows, audit \\ %{}, survey_agent_ids \\ []) do
     multi =
       Ecto.Multi.new()
       |> Ecto.Multi.insert(:site_survey, SiteSurvey.changeset(%SiteSurvey{}, attrs))
@@ -238,6 +246,24 @@ defmodule CbcData.Surveys do
       |> Enum.with_index()
       |> Enum.reduce(multi, fn {row, index}, multi ->
         add_survey_row(multi, row, index, audit)
+      end)
+
+    multi =
+      survey_agent_ids
+      |> Enum.uniq()
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {agent_id, index}, multi ->
+        key = :"site_survey_agent_#{index}"
+
+        multi
+        |> Ecto.Multi.insert(key, fn %{site_survey: survey} ->
+          SiteSurveyAgent.changeset(%SiteSurveyAgent{}, %{
+            site_survey_id: survey.id,
+            agent_id: agent_id,
+            kind: "control"
+          })
+        end)
+        |> Audit.multi(key, audit_attrs(audit, "insert", "site_survey_agent"))
       end)
 
     case Repo.transaction(multi) do
@@ -257,6 +283,93 @@ defmodule CbcData.Surveys do
   end
 
   def weed_kind_for(_weed_id), do: {:error, :unknown_weed}
+
+  @doc """
+  Creates a water-hyacinth survey with quadrats, plant readings, and agent
+  observations atomically.
+  """
+  def create_water_hyacinth_bundle(
+        attrs,
+        weed_id,
+        wh_attrs,
+        quadrats,
+        plants,
+        agent_survey_attrs,
+        observations,
+        audit \\ %{}
+      ) do
+    multi =
+      Ecto.Multi.new()
+      |> Ecto.Multi.insert(:site_survey, SiteSurvey.changeset(%SiteSurvey{}, attrs))
+      |> Audit.multi(:site_survey, audit_attrs(audit, "insert", "site_survey"))
+      |> Ecto.Multi.insert(:weed_survey, fn %{site_survey: survey} ->
+        WeedSurvey.changeset(%WeedSurvey{}, %{
+          site_survey_id: survey.id,
+          weed_id: weed_id,
+          kind: "water_hyacinth"
+        })
+      end)
+      |> Audit.multi(:weed_survey, audit_attrs(audit, "insert", "weed_survey"))
+      |> Ecto.Multi.insert(:wh_survey, fn %{weed_survey: weed_survey} ->
+        wh_attrs
+        |> Map.put(:weed_survey_id, weed_survey.id)
+        |> then(&WhSurvey.changeset(%WhSurvey{}, &1))
+      end)
+      |> Audit.multi(:wh_survey, audit_attrs(audit, "insert", "wh_survey"))
+
+    multi =
+      quadrats
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {attrs, index}, multi ->
+        key = :"wh_quadrat_#{index}"
+
+        multi
+        |> Ecto.Multi.insert(key, fn %{wh_survey: wh_survey} ->
+          attrs
+          |> Map.put(:wh_survey_id, wh_survey.id)
+          |> then(&WhQuadratObservation.changeset(%WhQuadratObservation{}, &1))
+        end)
+        |> Audit.multi(key, audit_attrs(audit, "insert", "wh_quadrat_observation"))
+      end)
+
+    multi =
+      plants
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {attrs, index}, multi ->
+        key = :"plant_observation_#{index}"
+
+        multi
+        |> Ecto.Multi.insert(key, fn %{wh_survey: wh_survey} ->
+          attrs
+          |> Map.put(:wh_survey_id, wh_survey.id)
+          |> then(&PlantObservation.changeset(%PlantObservation{}, &1))
+        end)
+        |> Audit.multi(key, audit_attrs(audit, "insert", "plant_observation"))
+      end)
+
+    multi =
+      Ecto.Multi.insert(multi, :wh_agent_survey, fn %{wh_survey: wh_survey} ->
+        agent_survey_attrs
+        |> Map.put(:wh_survey_id, wh_survey.id)
+        |> then(&WhAgentSurvey.changeset(%WhAgentSurvey{}, &1))
+      end)
+      |> Audit.multi(:wh_agent_survey, audit_attrs(audit, "insert", "wh_agent_survey"))
+
+    multi =
+      observations
+      |> Enum.reduce(multi, fn {kind, rows}, multi ->
+        rows
+        |> Enum.with_index()
+        |> Enum.reduce(multi, fn {attrs, index}, multi ->
+          add_agent_observation(multi, kind, attrs, index, audit)
+        end)
+      end)
+
+    case Repo.transaction(multi) do
+      {:ok, %{site_survey: survey}} -> {:ok, survey}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
 
   def create_coverage_estimate(attrs, audit \\ %{}) do
     insert_one(
@@ -781,6 +894,92 @@ defmodule CbcData.Surveys do
           audit_attrs(audit, "insert", "weed_survey_agent")
         )
     end
+  end
+
+  defp add_agent_observation(multi, :weevils, attrs, index, audit) do
+    add_agent_observation(
+      multi,
+      attrs,
+      index,
+      :weevil_observation,
+      WeevilObservation,
+      :wh_agents_survey_id,
+      "weevil_observation",
+      audit
+    )
+  end
+
+  defp add_agent_observation(multi, :moth, attrs, index, audit) do
+    add_agent_observation(
+      multi,
+      attrs,
+      index,
+      :moth_observation,
+      MothObservation,
+      :wh_agents_survey_id,
+      "moth_observation",
+      audit
+    )
+  end
+
+  defp add_agent_observation(multi, :mites, attrs, index, audit) do
+    add_agent_observation(
+      multi,
+      attrs,
+      index,
+      :mite_observation,
+      MiteObservation,
+      :wh_agents_survey_id,
+      "mite_observation",
+      audit
+    )
+  end
+
+  defp add_agent_observation(multi, :mirids, attrs, index, audit) do
+    add_agent_observation(
+      multi,
+      attrs,
+      index,
+      :mirid_observation,
+      MiridObservation,
+      :wh_agents_survey_id,
+      "mirid_observation",
+      audit
+    )
+  end
+
+  defp add_agent_observation(multi, :pathogens, attrs, index, audit) do
+    add_agent_observation(
+      multi,
+      attrs,
+      index,
+      :pathogen_observation,
+      PathogenObservation,
+      :wh_agents_survey_id,
+      "pathogen_observation",
+      audit
+    )
+  end
+
+  defp add_agent_observation(
+         multi,
+         attrs,
+         index,
+         key_prefix,
+         schema,
+         foreign_key,
+         entity_type,
+         audit
+       ) do
+    key = :"#{key_prefix}_#{index}"
+
+    multi
+    |> Ecto.Multi.insert(key, fn %{wh_agent_survey: survey} ->
+      attrs
+      |> Map.put(foreign_key, survey.id)
+      |> then(&schema.changeset(struct(schema), &1))
+    end)
+    |> Audit.multi(key, audit_attrs(audit, "insert", entity_type))
   end
 
   defp audit_attrs(audit, action, entity_type) do

@@ -72,6 +72,7 @@ defmodule CbcData.Surveys.PlantObservation do
   import Ecto.Changeset
 
   schema "plant_observations" do
+    field(:plant_number, :integer)
     field(:longest_petiole, :decimal)
     field(:leaf2_petiole_length, :decimal)
     field(:leaf2_area, :decimal)
@@ -98,6 +99,7 @@ defmodule CbcData.Surveys.PlantObservation do
     observation
     |> cast(attrs, [
       :wh_survey_id,
+      :plant_number,
       :plants_phenostage_id,
       :longest_petiole,
       :leaf2_petiole_length,
@@ -113,6 +115,7 @@ defmodule CbcData.Surveys.PlantObservation do
       :num_leaves
     ])
     |> validate_required([:wh_survey_id])
+    |> validate_number(:plant_number, greater_than: 0)
     |> validate_number(:longest_petiole, greater_than_or_equal_to: 0)
     |> validate_number(:leaf2_petiole_length, greater_than_or_equal_to: 0)
     |> validate_number(:leaf2_area, greater_than_or_equal_to: 0)

@@ -10,6 +10,7 @@ defmodule CbcData.Surveys.SiteInspection do
 
     belongs_to(:site, CbcData.ReferenceData.Site)
     has_many(:site_inspection_weeds, CbcData.Surveys.SiteInspectionWeed)
+    has_many(:attachments, CbcData.Files.Attachment)
 
     timestamps(type: :utc_datetime_usec)
   end

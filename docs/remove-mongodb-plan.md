@@ -118,14 +118,15 @@ See `docs/data-issues.md` for the issue register and prevalence data.
 - [x] Add survey protocols, weed/agent protocol references, and aliases.
 - [x] Add shared form components, tabbed form shell, site-inspection form, and
       survey weeds/agents form.
-- [ ] Add water-hyacinth, agent-release, and site-administration forms.
+- [x] Add water-hyacinth, agent-release, and site-administration forms.
 - [x] Add controlled site, weed, and agent selectors backed by reference data
       and agent codes.
 - [x] Add server-side validation and adapter tests for the core forms.
-- [ ] Add server-side validation and adapter tests for the remaining forms.
+- [x] Add server-side validation and adapter tests for the remaining forms.
+- [x] Add photo attachments to surveys, site inspections, and agent releases.
 - [x] Commit the schema revision.
 - [x] Commit the core form-contract implementation.
-- [ ] Commit the remaining forms.
+- [x] Commit the remaining forms.
 
 **Acceptance:** New forms capture the fields needed by the normalized schema,
 support explicit weed absence, use controlled reference data, and preserve the

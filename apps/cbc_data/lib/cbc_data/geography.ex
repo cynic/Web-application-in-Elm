@@ -25,6 +25,40 @@ defmodule CbcData.Geography do
     insert_one(:site, Site.changeset(%Site{}, attrs), audit, "site")
   end
 
+  def update_location(%Location{} = location, attrs, audit \\ %{}) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:location, Location.changeset(location, attrs))
+    |> Audit.multi(
+      :location,
+      audit
+      |> Map.put_new(:source, "web")
+      |> Map.put(:action, "update")
+      |> Map.put(:entity_type, "location")
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{location: updated}} -> {:ok, updated}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  def update_site(%Site{} = site, attrs, audit \\ %{}) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:site, Site.changeset(site, attrs))
+    |> Audit.multi(
+      :site,
+      audit
+      |> Map.put_new(:source, "web")
+      |> Map.put(:action, "update")
+      |> Map.put(:entity_type, "site")
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{site: updated}} -> {:ok, updated}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
   def create_administrative_unit(attrs, audit \\ %{}) do
     insert_one(
       :administrative_unit,

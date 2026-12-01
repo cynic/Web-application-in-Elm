@@ -63,6 +63,9 @@ defmodule FluffyWeb.Router do
     post("/uploading", PageController, :upload)
     post("/uploading/site-inspection", PageController, :create_site_inspection)
     post("/uploading/survey-weeds-agents", PageController, :create_survey)
+    post("/uploading/water-hyacinth", PageController, :create_water_hyacinth)
+    post("/uploading/agent-release", PageController, :create_agent_release)
+    post("/uploading/sites", PageController, :save_site)
 
     get("/uploading/legacy", PageController, :uploading,
       private: %{:javascript => "uploading_data"}
