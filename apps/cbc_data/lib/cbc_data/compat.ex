@@ -20,7 +20,11 @@ defmodule CbcData.Compat do
   alias CbcData.ReferenceData.Weed
   alias CbcData.Repo
   alias CbcData.Surveys.AgentRelease
+  alias CbcData.Surveys.SiteInspection
+  alias CbcData.Surveys.SiteInspectionWeed
   alias CbcData.Surveys.SiteSurvey
+  alias CbcData.Surveys.SiteSurveyAgent
+  alias CbcData.Surveys.WeedSurvey
 
   @survey_preloads [
     :location,
@@ -35,6 +39,7 @@ defmodule CbcData.Compat do
       :azolla_survey,
       :salvinia_survey,
       :parrots_feather_survey,
+      weed_survey_agents: :agent,
       wh_survey: [
         :wh_quadrat_observations,
         :plant_observations,
@@ -63,6 +68,9 @@ defmodule CbcData.Compat do
   def list("Regions"), do: units("region")
   def list("Districts"), do: units("district")
   def list("SurveyWeedAgent"), do: survey_weed_agents()
+  def list("SurveyControlAgents"), do: survey_control_agents()
+  def list("SiteInspections"), do: site_inspections()
+  def list("SiteInspectionWeeds"), do: site_inspection_weeds()
 
   def list(_collection), do: []
 
@@ -221,6 +229,15 @@ defmodule CbcData.Compat do
         site.legacy_latitude || coordinate(site.location && site.location.coordinates, :lat),
       "longitude" =>
         site.legacy_longitude || coordinate(site.location && site.location.coordinates, :lon),
+      "province" => site.legacy_province,
+      "countryId" => site.legacy_country_id,
+      "regionId" => site.legacy_region_id,
+      "municipalityId" => site.legacy_municipality_id,
+      "qdgc" => site.qdgc,
+      "waterBody" => site.water_body,
+      "riverSystem" => site.river_system,
+      "contact" => site.contact_text,
+      "comments" => site.comments,
       "resolutionStatus" => site.resolution_status,
       "approved" => true
     }
@@ -507,7 +524,8 @@ defmodule CbcData.Compat do
     %{
       "_id" => to_string(agent.id),
       "id" => to_string(agent.id),
-      "controlAgentId" => to_string(agent.id),
+      "controlAgentId" => agent_code(agent),
+      "code" => agent.code || agent_code(agent),
       "controlAgent" => agent.common_name || agent.scientific_name,
       "commonName" => agent.common_name,
       "scientificName" => agent.scientific_name,
@@ -575,22 +593,136 @@ defmodule CbcData.Compat do
   end
 
   defp survey_weed_agents do
-    CbcData.Surveys.WeedSurvey
-    |> preload([:weed, :site_survey])
+    WeedSurvey
+    |> preload([:site_survey, :weed, weed_survey_agents: :agent])
     |> Repo.all()
-    |> Enum.map(fn weed_survey ->
+    |> Enum.flat_map(fn weed_survey ->
+      case association(weed_survey, :weed_survey_agents) do
+        [] ->
+          [survey_weed_agent(weed_survey, nil)]
+
+        links ->
+          Enum.map(links, &survey_weed_agent(weed_survey, &1))
+      end
+    end)
+  end
+
+  defp survey_weed_agent(weed_survey, nil) do
+    %{
+      "_id" => to_string(weed_survey.id),
+      "id" => to_string(weed_survey.id),
+      "swaid" => to_string(weed_survey.id),
+      "surveyId" =>
+        weed_survey.site_survey.legacy_survey_id || to_string(weed_survey.site_survey_id),
+      "weedId" => to_string(weed_survey.weed_id),
+      "controlAgentId" => nil,
+      "approved" => true
+    }
+  end
+
+  defp survey_weed_agent(weed_survey, link) do
+    legacy_id = link.legacy_swaid || link.id
+
+    %{
+      "_id" => to_string(legacy_id),
+      "id" => to_string(legacy_id),
+      "swaid" => to_string(legacy_id),
+      "surveyId" =>
+        weed_survey.site_survey.legacy_survey_id || to_string(weed_survey.site_survey_id),
+      "weedId" => to_string(weed_survey.weed_id),
+      "controlAgentId" => agent_code(link.agent),
+      "approved" => true
+    }
+  end
+
+  defp survey_control_agents do
+    SiteSurveyAgent
+    |> preload([:site_survey, :agent])
+    |> Repo.all()
+    |> Enum.map(fn link ->
+      legacy_id = link.legacy_link_id || link.id
+
       %{
-        "_id" => to_string(weed_survey.id),
-        "id" => to_string(weed_survey.id),
-        "swaid" => to_string(weed_survey.id),
-        "surveyId" =>
-          weed_survey.site_survey.legacy_survey_id || to_string(weed_survey.site_survey_id),
-        "weedId" => to_string(weed_survey.weed_id),
-        "controlAgentId" => nil,
+        "_id" => to_string(legacy_id),
+        "id" => to_string(legacy_id),
+        "surveyId" => link.site_survey.legacy_survey_id || to_string(link.site_survey_id),
+        "controlAgentId" => agent_code(link.agent),
+        "kind" => link.kind,
         "approved" => true
       }
     end)
   end
+
+  defp site_inspections do
+    SiteInspection
+    |> preload([:site, site_inspection_weeds: :weed])
+    |> Repo.all()
+    |> Enum.map(&site_inspection/1)
+  end
+
+  defp site_inspection(%SiteInspection{} = inspection) do
+    observations = association(inspection, :site_inspection_weeds)
+
+    %{
+      "_id" => to_string(inspection.id),
+      "id" => to_string(inspection.id),
+      "siteInspectionId" => inspection.legacy_inspection_id || to_string(inspection.id),
+      "siteId" =>
+        (inspection.site && inspection.site.legacy_site_id) ||
+          inspection.legacy_site_id ||
+          to_string(inspection.site_id),
+      "inspectionDate" => format_date(inspection.inspected_on),
+      "comments" => inspection.comments,
+      "wh" => weed_present?(observations, 2),
+      "azolla" => weed_present?(observations, 1),
+      "salvinia" => weed_present?(observations, 7),
+      "parrotSFeather" => weed_present?(observations, 8),
+      "waterLettuce" => weed_present?(observations, 10),
+      "approved" => true
+    }
+  end
+
+  defp site_inspection_weeds do
+    SiteInspectionWeed
+    |> preload([:site_inspection, :weed])
+    |> Repo.all()
+    |> Enum.map(fn observation ->
+      %{
+        "_id" => to_string(observation.id),
+        "id" => to_string(observation.id),
+        "siteInspectionWeedId" =>
+          observation.legacy_inspection_weed_id || to_string(observation.id),
+        "siteInspectionId" =>
+          observation.site_inspection.legacy_inspection_id ||
+            to_string(observation.site_inspection_id),
+        "weedId" => to_string(observation.weed_id),
+        "status" => observation.status == "present",
+        "description" => observation.notes,
+        "approved" => true
+      }
+    end)
+  end
+
+  defp weed_present?(observations, weed_id) do
+    Enum.any?(observations, fn observation ->
+      observation.weed_id == weed_id and observation.status == "present"
+    end)
+  end
+
+  defp agent_code(%Agent{} = agent) do
+    cond do
+      is_integer(agent.legacy_control_agent_id) ->
+        to_string(agent.legacy_control_agent_id)
+
+      is_binary(agent.code) and String.trim(agent.code) != "" ->
+        agent.code
+
+      true ->
+        to_string(agent.id)
+    end
+  end
+
+  defp agent_code(_agent), do: nil
 
   defp coordinate(nil, _axis), do: nil
   defp coordinate(%Geo.Point{coordinates: {lon, _lat}}, :lon), do: lon

@@ -3,6 +3,7 @@ defmodule CbcData.SchemaRevisionTest do
 
   alias CbcData.Files
   alias CbcData.Files.{Attachment, StoredFile}
+  alias CbcData.Compat
   alias CbcData.Geography
   alias CbcData.ReferenceData
   alias CbcData.ReferenceData.{Agent, SurveyProtocol, Weed, WeedAlias}
@@ -27,6 +28,10 @@ defmodule CbcData.SchemaRevisionTest do
         name: "Schema site",
         water_body: "Schema dam",
         river_system: "Schema river",
+        legacy_country_id: "ZA",
+        legacy_region_id: "ZA-KZN",
+        legacy_municipality_id: "KZN225",
+        qdgc: "3029AB",
         coordinates: %Geo.Point{coordinates: {30.0, -29.0}, srid: 4326}
       })
 
@@ -59,6 +64,10 @@ defmodule CbcData.SchemaRevisionTest do
     loaded = Repo.get!(CbcData.ReferenceData.Site, site.id)
     assert loaded.water_body == "Schema dam"
     assert loaded.river_system == "Schema river"
+    assert loaded.legacy_country_id == "ZA"
+    assert loaded.legacy_region_id == "ZA-KZN"
+    assert loaded.legacy_municipality_id == "KZN225"
+    assert loaded.qdgc == "3029AB"
     assert loaded.coordinates.coordinates == {30.0, -29.0}
   end
 
@@ -76,10 +85,12 @@ defmodule CbcData.SchemaRevisionTest do
              Surveys.create_site_inspection_weed(%{
                site_inspection_id: inspection.id,
                weed_id: weed.id,
-               status: "absent"
+               status: "absent",
+               legacy_inspection_weed_id: 9
              })
 
     assert observation.status == "absent"
+    assert observation.legacy_inspection_weed_id == 9
 
     assert {:error, changeset} =
              Surveys.create_site_inspection_weed(%{
@@ -91,6 +102,14 @@ defmodule CbcData.SchemaRevisionTest do
     assert changeset.errors[:status]
     assert %SiteInspection{} = Surveys.get_site_inspection!(inspection.id)
     assert %SiteInspectionWeed{} = Repo.get!(SiteInspectionWeed, observation.id)
+
+    assert Enum.any?(Compat.list("SiteInspections"), fn row ->
+             row["siteInspectionId"] == "inspection-1" and row["wh"] == false
+           end)
+
+    assert Enum.any?(Compat.list("SiteInspectionWeeds"), fn row ->
+             row["siteInspectionWeedId"] == 9 and row["status"] == false
+           end)
   end
 
   test "allows bounded legacy coverage with a raw value" do
@@ -152,7 +171,13 @@ defmodule CbcData.SchemaRevisionTest do
 
   test "stores release year, agent contact text, and per-weed agents" do
     {_location, site, weed, survey} = survey_fixture()
-    {:ok, agent} = ReferenceData.create(Agent, %{common_name: "Neochetina bruchi"})
+
+    {:ok, agent} =
+      ReferenceData.create(Agent, %{
+        common_name: "Neochetina bruchi",
+        code: "6",
+        legacy_control_agent_id: 6
+      })
 
     assert {:ok, release} =
              Surveys.create_agent_release(%{
@@ -166,6 +191,17 @@ defmodule CbcData.SchemaRevisionTest do
 
     assert release.release_year == 2025
     assert release.contact_name == "Release contact"
+    assert agent.code == "6"
+
+    assert {:ok, survey_agent} =
+             Surveys.create_site_survey_agent(%{
+               site_survey_id: survey.id,
+               agent_id: agent.id,
+               kind: "control",
+               legacy_link_id: 42
+             })
+
+    assert survey_agent.legacy_link_id == 42
 
     assert {:ok, weed_survey} =
              Surveys.create_weed_survey(%{
@@ -178,10 +214,24 @@ defmodule CbcData.SchemaRevisionTest do
              Surveys.create_weed_survey_agent(%{
                weed_survey_id: weed_survey.id,
                agent_id: agent.id,
-               notes: "Observed on survey"
+               notes: "Observed on survey",
+               legacy_swaid: 7
              })
 
     assert link.notes == "Observed on survey"
+    assert link.legacy_swaid == 7
+
+    assert Enum.any?(Compat.list("SurveyWeedAgent"), fn row ->
+             row["swaid"] == "7" and row["controlAgentId"] == "6"
+           end)
+
+    assert Enum.any?(Compat.list("SurveyControlAgents"), fn row ->
+             row["id"] == "42" and row["controlAgentId"] == "6"
+           end)
+
+    assert Enum.any?(Compat.list("ControlAgents"), fn row ->
+             row["controlAgentId"] == "6" and row["code"] == "6"
+           end)
   end
 
   test "stores WH quadrat numbers and per-plant damage fields" do

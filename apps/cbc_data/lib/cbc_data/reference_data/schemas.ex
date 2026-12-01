@@ -60,6 +60,10 @@ defmodule CbcData.ReferenceData.Site do
     field(:water_body, :string)
     field(:river_system, :string)
     field(:legacy_province, :string)
+    field(:legacy_country_id, :string)
+    field(:legacy_region_id, :string)
+    field(:legacy_municipality_id, :string)
+    field(:qdgc, :string)
     field(:contact_text, :string)
     field(:comments, :string)
     field(:notes, :string)
@@ -88,6 +92,10 @@ defmodule CbcData.ReferenceData.Site do
       :water_body,
       :river_system,
       :legacy_province,
+      :legacy_country_id,
+      :legacy_region_id,
+      :legacy_municipality_id,
+      :qdgc,
       :contact_text,
       :comments,
       :notes,
@@ -276,6 +284,8 @@ defmodule CbcData.ReferenceData.Agent do
   schema "agents" do
     field(:common_name, :string)
     field(:scientific_name, :string)
+    field(:code, :string)
+    field(:legacy_control_agent_id, :integer)
 
     belongs_to(:observation_protocol, CbcData.ReferenceData.SurveyProtocol)
 
@@ -293,7 +303,16 @@ defmodule CbcData.ReferenceData.Agent do
 
   def changeset(agent, attrs) do
     agent
-    |> cast(attrs, [:common_name, :scientific_name, :observation_protocol_id])
+    |> cast(attrs, [
+      :common_name,
+      :scientific_name,
+      :code,
+      :legacy_control_agent_id,
+      :observation_protocol_id
+    ])
+    |> validate_number(:legacy_control_agent_id, greater_than_or_equal_to: 0)
+    |> unique_constraint(:code)
+    |> unique_constraint(:legacy_control_agent_id)
   end
 end
 

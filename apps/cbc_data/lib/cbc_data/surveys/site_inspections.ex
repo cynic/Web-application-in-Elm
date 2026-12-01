@@ -47,6 +47,7 @@ defmodule CbcData.Surveys.SiteInspectionWeed do
   schema "site_inspection_weeds" do
     field(:status, :string, default: "not_recorded")
     field(:notes, :string)
+    field(:legacy_inspection_weed_id, :integer)
 
     belongs_to(:site_inspection, CbcData.Surveys.SiteInspection)
     belongs_to(:weed, CbcData.ReferenceData.Weed)
@@ -58,11 +59,19 @@ defmodule CbcData.Surveys.SiteInspectionWeed do
 
   def changeset(observation, attrs) do
     observation
-    |> cast(attrs, [:site_inspection_id, :weed_id, :status, :notes])
+    |> cast(attrs, [
+      :site_inspection_id,
+      :weed_id,
+      :status,
+      :notes,
+      :legacy_inspection_weed_id
+    ])
     |> validate_required([:site_inspection_id, :weed_id, :status])
     |> validate_inclusion(:status, @statuses)
+    |> validate_number(:legacy_inspection_weed_id, greater_than_or_equal_to: 0)
     |> foreign_key_constraint(:site_inspection_id)
     |> foreign_key_constraint(:weed_id)
     |> unique_constraint([:site_inspection_id, :weed_id])
+    |> unique_constraint(:legacy_inspection_weed_id)
   end
 end

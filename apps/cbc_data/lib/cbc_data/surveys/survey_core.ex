@@ -86,6 +86,7 @@ defmodule CbcData.Surveys.SiteSurveyAgent do
   schema "site_survey_agents" do
     field(:kind, :string, default: "control")
     field(:notes, :string)
+    field(:legacy_link_id, :integer)
 
     belongs_to(:site_survey, CbcData.Surveys.SiteSurvey)
     belongs_to(:agent, CbcData.ReferenceData.Agent)
@@ -95,10 +96,12 @@ defmodule CbcData.Surveys.SiteSurveyAgent do
 
   def changeset(link, attrs) do
     link
-    |> cast(attrs, [:site_survey_id, :agent_id, :kind, :notes])
+    |> cast(attrs, [:site_survey_id, :agent_id, :kind, :notes, :legacy_link_id])
     |> validate_required([:site_survey_id, :agent_id, :kind])
     |> validate_inclusion(:kind, ~w(control observed))
+    |> validate_number(:legacy_link_id, greater_than_or_equal_to: 0)
     |> unique_constraint([:site_survey_id, :agent_id, :kind])
+    |> unique_constraint(:legacy_link_id)
   end
 end
 
@@ -238,6 +241,7 @@ defmodule CbcData.Surveys.WeedSurveyAgent do
 
   schema "weed_survey_agents" do
     field(:notes, :string)
+    field(:legacy_swaid, :integer)
 
     belongs_to(:weed_survey, CbcData.Surveys.WeedSurvey)
     belongs_to(:agent, CbcData.ReferenceData.Agent)
@@ -247,10 +251,12 @@ defmodule CbcData.Surveys.WeedSurveyAgent do
 
   def changeset(link, attrs) do
     link
-    |> cast(attrs, [:weed_survey_id, :agent_id, :notes])
+    |> cast(attrs, [:weed_survey_id, :agent_id, :notes, :legacy_swaid])
     |> validate_required([:weed_survey_id, :agent_id])
+    |> validate_number(:legacy_swaid, greater_than_or_equal_to: 0)
     |> foreign_key_constraint(:weed_survey_id)
     |> foreign_key_constraint(:agent_id)
     |> unique_constraint([:weed_survey_id, :agent_id])
+    |> unique_constraint(:legacy_swaid)
   end
 end

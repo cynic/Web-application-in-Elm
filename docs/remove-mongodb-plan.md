@@ -85,6 +85,18 @@ continuing with edit/delete and ETL work.
 
 See `docs/data-issues.md` for the issue register and prevalence data.
 
+### Priorities from CBC
+
+- Site inspection is a core form: locality, date, and weed presence/absence.
+- `SurveyWeedAgent` is a core source: weed observations with biocontrol agent
+  codes.
+- `SurveyControlAgents` is preserved as a survey-level agent link unless CBC
+  confirms it is redundant.
+- `Locations`, `Municipalities`, `Districts`, `Regions`, `Countries`,
+  `Continents`, and `Projects` are not data-entry sources. Keep the hierarchy
+  internal for reporting and historical boundaries, but do not expose it in the
+  UI.
+
 ### Checklist
 
 - [x] Add `site_inspections` and `site_inspection_weeds` with explicit
@@ -93,7 +105,11 @@ See `docs/data-issues.md` for the issue register and prevalence data.
 - [x] Add site and location metadata fields required by the workbook.
 - [x] Add `site_surveys.data_capturer` and `legacy_site_id`.
 - [x] Allow coverage estimates to preserve raw/bounded source values.
-- [x] Add `weed_survey_agents`.
+- [x] Add `weed_survey_agents` and `legacy_swaid`.
+- [x] Add `site_survey_agents.legacy_link_id`.
+- [x] Add `agents.code` and `agents.legacy_control_agent_id`.
+- [x] Add site hierarchy codes (`legacy_country_id`, `legacy_region_id`,
+      `legacy_municipality_id`, `qdgc`) without exposing a hierarchy form.
 - [x] Add release year and legacy agent/contact fields to agent releases.
 - [x] Add per-plant scars, mines, mite/mirid damage, and raw damage notes.
 - [x] Add WH survey notes and quadrat numbers.
@@ -101,7 +117,7 @@ See `docs/data-issues.md` for the issue register and prevalence data.
 - [x] Add photo caption/source metadata and legacy image numbers.
 - [x] Add survey protocols, weed/agent protocol references, and aliases.
 - [ ] Add separate form pages with shared components.
-- [ ] Add controlled weed/agent selectors backed by aliases.
+- [ ] Add controlled weed/agent selectors backed by aliases and agent codes.
 - [ ] Add server-side validation and adapter tests for every form.
 - [x] Commit the schema revision.
 - [ ] Commit the form-contract implementation.
