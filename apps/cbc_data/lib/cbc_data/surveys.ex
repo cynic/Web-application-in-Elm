@@ -434,6 +434,88 @@ defmodule CbcData.Surveys do
     end
   end
 
+  def update_site_survey(%SiteSurvey{} = survey, attrs, audit \\ %{}) do
+    attrs =
+      attrs
+      |> Map.new()
+      |> Map.put(:approved, false)
+      |> Map.put(:approved_by, nil)
+      |> Map.put(:approved_at, nil)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:site_survey, SiteSurvey.changeset(survey, attrs))
+    |> Audit.multi(
+      :site_survey,
+      audit
+      |> Map.put_new(:source, "web")
+      |> Map.put(:action, "update")
+      |> Map.put(:entity_type, "site_survey")
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{site_survey: updated}} -> {:ok, updated}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  def update_survey_coverage(%SiteSurvey{} = survey, attrs, audit \\ %{}) do
+    case Repo.get_by(CoverageEstimate, site_survey_id: survey.id) do
+      nil ->
+        :ok
+
+      estimate ->
+        Ecto.Multi.new()
+        |> Ecto.Multi.update(:coverage_estimate, CoverageEstimate.changeset(estimate, attrs))
+        |> Audit.multi(
+          :coverage_estimate,
+          audit
+          |> Map.put_new(:source, "web")
+          |> Map.put(:action, "update")
+          |> Map.put(:entity_type, "coverage_estimate")
+        )
+        |> Repo.transaction()
+        |> case do
+          {:ok, _changes} -> :ok
+          {:error, _step, changeset, _changes} -> {:error, changeset}
+        end
+    end
+  end
+
+  def delete_site_survey(%SiteSurvey{} = survey, audit \\ %{}) do
+    survey = Repo.preload(survey, :attachments)
+    attachments = survey.attachments
+    stored_file_ids = Enum.map(attachments, & &1.stored_file_id)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.delete(:site_survey, survey)
+    |> Audit.multi(
+      :site_survey,
+      audit
+      |> Map.put_new(:source, "web")
+      |> Map.put(:action, "delete")
+      |> Map.put(:entity_type, "site_survey")
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, _changes} ->
+        Enum.each(attachments, fn attachment ->
+          Audit.record(
+            audit
+            |> Map.put_new(:source, "web")
+            |> Map.put(:action, "delete")
+            |> Map.put(:entity_type, "attachment")
+            |> Map.put(:entity_id, to_string(attachment.id))
+          )
+        end)
+
+        Enum.each(stored_file_ids, &Files.delete_if_orphaned(&1, audit))
+        {:ok, survey}
+
+      {:error, _step, changeset, _changes} ->
+        {:error, changeset}
+    end
+  end
+
   defp resolve_location(name, point, audit) do
     case Repo.get_by(Location, name: name) do
       nil -> Geography.create_location(%{name: name, coordinates: point}, audit)

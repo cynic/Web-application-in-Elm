@@ -117,7 +117,7 @@
         <% end %>
       <% end %>
 
-      <%= if @collection in ["Surveys", "Sites", "Locations"] do %>
+      <%= if not assigns[:sql_edit] and @collection in ["Surveys", "Sites", "Locations"] do %>
           <%= for field <- ["latitude", "longitude"] do %>
             <%= if not Map.has_key?(@document, field) do %>
               <div class="edit-field">

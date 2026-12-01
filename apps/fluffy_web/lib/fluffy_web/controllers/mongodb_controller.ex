@@ -589,6 +589,8 @@ defmodule FluffyWeb.MongoDBController do
       {:ok, document} ->
         profile = get_session(conn, :profile)
         oauth_url = "/auth/google"
+        can_edit = sql_can_edit?(conn, collection, document)
+        editing = params["edit"] == "true"
 
         redirect_path =
           conn.request_path <>
@@ -598,17 +600,44 @@ defmodule FluffyWeb.MongoDBController do
               ""
             end
 
-        conn
-        |> maybe_store_redirect_path(redirect_path)
-        |> render(:show,
-          document: normalize_document_id(document),
-          document_id: id,
-          collection: collection,
-          profile: profile,
-          oauth_url: oauth_url,
-          can_edit: false,
-          back_url: back_url
-        )
+        show_path =
+          "/documents/#{id}?collection=#{URI.encode_www_form(collection)}" <>
+            if(back_url, do: "&return=" <> URI.encode_www_form(back_url), else: "")
+
+        conn =
+          conn
+          |> maybe_store_redirect_path(redirect_path)
+
+        cond do
+          editing and not can_edit ->
+            conn
+            |> put_status(:forbidden)
+            |> put_flash(:error, "You are not authorised to edit this document.")
+            |> redirect(to: show_path)
+
+          editing ->
+            render(conn, :edit,
+              document: sql_edit_document(document),
+              document_id: id,
+              collection: collection,
+              profile: profile,
+              oauth_url: oauth_url,
+              can_edit: true,
+              sql_edit: true,
+              back_url: back_url
+            )
+
+          true ->
+            render(conn, :show,
+              document: normalize_document_id(document),
+              document_id: id,
+              collection: collection,
+              profile: profile,
+              oauth_url: oauth_url,
+              can_edit: can_edit,
+              back_url: back_url
+            )
+        end
 
       :error ->
         conn
@@ -616,6 +645,264 @@ defmodule FluffyWeb.MongoDBController do
         |> redirect(to: back_url || "/records")
     end
   end
+
+  defp sql_can_edit?(conn, "Surveys", document) do
+    role = get_session(conn, :role)
+    profile = get_session(conn, :profile)
+    email = profile && Map.get(profile, :email)
+
+    role == "admin" or
+      (not is_nil(email) and email == Map.get(document, "userLogin"))
+  end
+
+  defp sql_can_edit?(_conn, _collection, _document), do: false
+
+  defp sql_edit_document(document) do
+    %{
+      "id" => document["id"],
+      "date" => document["date"],
+      "surveyType" => document["surveyType"],
+      "weather" => document["weather"],
+      "notes" => document["notes"],
+      "percentCover" => document["percentCover"]
+    }
+  end
+
+  defp update_sql_document(conn, %{"id" => id, "collection" => "Surveys"} = params) do
+    case fetch_sql_survey(id) do
+      nil ->
+        conn
+        |> put_flash(:error, "Document not found.")
+        |> redirect(to: "/records")
+
+      survey ->
+        if sql_survey_owner?(conn, survey) do
+          audit = sql_audit(conn)
+          back_url = collection_return_url("Surveys", params)
+
+          show_path =
+            "/documents/#{id}?collection=Surveys" <>
+              if(back_url, do: "&return=" <> URI.encode_www_form(back_url), else: "")
+
+          edit_path = show_path <> "&edit=true"
+
+          with {:ok, attrs} <- sql_survey_attrs(params, conn),
+               {:ok, photos, publications} <- prepare_survey_attachments(params),
+               {:ok, stored_photos} <- store_sql_uploads(photos, "photo", audit),
+               {:ok, stored_publications} <-
+                 store_sql_uploads(publications, "publication", audit),
+               {:ok, updated} <- CbcData.Surveys.update_site_survey(survey, attrs, audit),
+               :ok <- update_sql_coverage(updated, params["percentCover"], audit),
+               {:ok, _} <-
+                 CbcData.Files.append_attachments(
+                   %{site_survey_id: updated.id},
+                   stored_photos,
+                   "photo",
+                   audit
+                 ),
+               {:ok, _} <-
+                 CbcData.Files.append_attachments(
+                   %{site_survey_id: updated.id},
+                   stored_publications,
+                   "publication",
+                   audit
+                 ) do
+            conn
+            |> put_flash(:info, "Document updated successfully. It is awaiting re-approval.")
+            |> redirect(to: show_path)
+          else
+            {:error, %Ecto.Changeset{} = changeset} ->
+              Logger.warning("Invalid SQL document edit: #{inspect(changeset.errors)}")
+
+              conn
+              |> put_flash(
+                :error,
+                "Invalid field value or attachment. Please check your changes."
+              )
+              |> redirect(to: edit_path)
+
+            {:error, reason} ->
+              Logger.warning("Invalid SQL document edit: #{inspect(reason)}")
+
+              conn
+              |> put_flash(
+                :error,
+                "Invalid field value or attachment. Please check your changes."
+              )
+              |> redirect(to: edit_path)
+          end
+        else
+          show_path = "/documents/#{id}?collection=Surveys"
+
+          conn
+          |> put_status(:forbidden)
+          |> put_flash(:error, "You are not authorised to edit this document.")
+          |> redirect(to: show_path)
+        end
+    end
+  end
+
+  defp update_sql_document(conn, _params) do
+    conn
+    |> put_flash(:error, "Editing is only supported for surveys.")
+    |> redirect(to: "/records")
+  end
+
+  defp delete_sql_document(conn, %{"id" => id, "collection" => "Surveys"} = params) do
+    back_url = collection_return_url("Surveys", params)
+    show_path = "/documents/#{id}?collection=Surveys"
+
+    case fetch_sql_survey(id) do
+      nil ->
+        conn
+        |> put_flash(:error, "Document not found.")
+        |> redirect(to: back_url || "/records")
+
+      survey ->
+        if sql_survey_owner?(conn, survey) do
+          case CbcData.Surveys.delete_site_survey(survey, sql_audit(conn)) do
+            {:ok, _survey} ->
+              conn
+              |> put_flash(:info, "Document deleted successfully.")
+              |> redirect(to: back_url || "/records")
+
+            {:error, _reason} ->
+              conn
+              |> put_flash(:error, "Failed to delete document.")
+              |> redirect(to: show_path)
+          end
+        else
+          conn
+          |> put_status(:forbidden)
+          |> put_flash(:error, "You are not authorised to delete this document.")
+          |> redirect(to: show_path)
+        end
+    end
+  end
+
+  defp delete_sql_document(conn, _params) do
+    conn
+    |> put_flash(:error, "Deleting is only supported for surveys.")
+    |> redirect(to: "/records")
+  end
+
+  defp fetch_sql_survey(id) do
+    case Integer.parse(to_string(id)) do
+      {survey_id, ""} -> CbcData.Repo.get(CbcData.Surveys.SiteSurvey, survey_id)
+      _ -> nil
+    end
+  end
+
+  defp sql_survey_owner?(conn, survey) do
+    role = get_session(conn, :role)
+    profile = get_session(conn, :profile)
+    email = profile && Map.get(profile, :email)
+
+    role == "admin" or
+      (not is_nil(email) and not is_nil(survey.created_by) and email == survey.created_by)
+  end
+
+  defp sql_audit(conn) do
+    profile = get_session(conn, :profile)
+    email = profile && Map.get(profile, :email)
+    %{source: "web", actor_email: email}
+  end
+
+  defp sql_survey_attrs(params, conn) do
+    date_value = params["date"]
+    year_value = params["year"]
+    actor = get_session(conn, :profile) |> then(&(&1 && Map.get(&1, :email)))
+
+    cond do
+      is_binary(date_value) and String.trim(date_value) != "" ->
+        case ControllerHelpers.parse_date_string(date_value) do
+          %Date{} = date ->
+            {:ok,
+             %{
+               surveyed_on: date,
+               survey_year: date.year,
+               date_precision: "exact",
+               survey_type: blank_to_nil(params["surveyType"]),
+               weather: blank_to_nil(params["weather"]),
+               notes: blank_to_nil(params["notes"]),
+               updated_by: actor
+             }}
+
+          _ ->
+            {:error, :invalid_date}
+        end
+
+      is_binary(year_value) and String.trim(year_value) != "" ->
+        with {year, ""} <- Integer.parse(String.trim(year_value)),
+             {:ok, date} <- Date.new(year, 1, 1) do
+          {:ok,
+           %{
+             surveyed_on: date,
+             survey_year: year,
+             date_precision: "year",
+             survey_type: blank_to_nil(params["surveyType"]),
+             weather: blank_to_nil(params["weather"]),
+             notes: blank_to_nil(params["notes"]),
+             updated_by: actor
+           }}
+        else
+          _ -> {:error, :invalid_year}
+        end
+
+      true ->
+        {:error, :date_or_year_required}
+    end
+  end
+
+  defp update_sql_coverage(_survey, nil, _audit), do: :ok
+  defp update_sql_coverage(_survey, "", _audit), do: :ok
+
+  defp update_sql_coverage(survey, value, audit) when is_binary(value) do
+    value = String.trim(value)
+
+    attrs =
+      case Float.parse(value) do
+        {number, ""} ->
+          %{percentage_cover: Decimal.from_float(number), raw_value: nil}
+
+        _ ->
+          %{percentage_cover: nil, raw_value: value}
+      end
+
+    CbcData.Surveys.update_survey_coverage(survey, attrs, audit)
+  end
+
+  defp update_sql_coverage(_survey, _value, _audit), do: :ok
+
+  defp store_sql_uploads(uploads, kind, audit) do
+    uploads
+    |> Enum.reduce_while({:ok, []}, fn upload, {:ok, acc} ->
+      with {:ok, binary} <- File.read(upload.path),
+           {:ok, file} <-
+             CbcData.Files.store(binary, upload.filename,
+               kind: kind,
+               content_type: upload.content_type,
+               audit: audit
+             ) do
+        {:cont, {:ok, [%{file: file} | acc]}}
+      else
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, attachments} -> {:ok, Enum.reverse(attachments)}
+      error -> error
+    end
+  end
+
+  defp blank_to_nil(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp blank_to_nil(value), do: value
 
   defp maybe_store_redirect_path(conn, path) do
     if is_nil(get_session(conn, :profile)) do
@@ -1157,7 +1444,15 @@ defmodule FluffyWeb.MongoDBController do
     end
   end
 
-  def delete_document(conn, %{"id" => id, "collection" => collection} = params) do
+  def delete_document(conn, params) do
+    if FluffyWeb.DataBackend.sql?() do
+      delete_sql_document(conn, params)
+    else
+      delete_mongo_document(conn, params)
+    end
+  end
+
+  defp delete_mongo_document(conn, %{"id" => id, "collection" => collection} = params) do
     back_url = collection_return_url(collection, params)
 
     # Preserve the document's original listing when a delete fails.
@@ -1390,8 +1685,16 @@ defmodule FluffyWeb.MongoDBController do
     end
   end
 
+  def update_document(conn, params) do
+    if FluffyWeb.DataBackend.sql?() do
+      update_sql_document(conn, params)
+    else
+      update_mongo_document(conn, params)
+    end
+  end
+
   # Safer update_document
-  def update_document(conn, %{"id" => id, "collection" => collection} = params) do
+  defp update_mongo_document(conn, %{"id" => id, "collection" => collection} = params) do
     role = get_session(conn, :role)
     profile = get_session(conn, :profile)
 

@@ -78,6 +78,55 @@ defmodule CbcData.Files do
   def read(%StoredFile{storage_key: key}), do: storage_adapter().read(key)
   def read(key) when is_binary(key), do: storage_adapter().read(key)
 
+  def append_attachments(owner, attachments, kind, audit \\ %{}) do
+    attachments
+    |> Enum.with_index()
+    |> Enum.reduce_while({:ok, []}, fn {%{file: file}, index}, {:ok, acc} ->
+      case attach(file, owner, kind, index, audit) do
+        {:ok, attachment} -> {:cont, {:ok, [attachment | acc]}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, attachments} -> {:ok, Enum.reverse(attachments)}
+      error -> error
+    end
+  end
+
+  def delete_if_orphaned(stored_file_id, audit \\ %{}) do
+    import Ecto.Query, only: [from: 2]
+
+    attachment_count =
+      Repo.aggregate(
+        from(attachment in Attachment, where: attachment.stored_file_id == ^stored_file_id),
+        :count
+      )
+
+    if attachment_count == 0 do
+      case Repo.get(StoredFile, stored_file_id) do
+        nil ->
+          :ok
+
+        file ->
+          path = LocalDisk.path(file.storage_key)
+          Repo.delete(file)
+          File.rm(path)
+
+          Audit.record(
+            audit
+            |> Map.put_new(:source, "web")
+            |> Map.put_new(:action, "delete")
+            |> Map.put(:entity_type, "stored_file")
+            |> Map.put(:entity_id, to_string(file.id))
+          )
+
+          :ok
+      end
+    else
+      :ok
+    end
+  end
+
   def attach(%StoredFile{} = file, owner, kind, position \\ 0, audit \\ %{}) do
     attrs =
       owner

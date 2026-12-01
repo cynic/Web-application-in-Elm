@@ -140,31 +140,31 @@ workbook’s legacy distinctions without forcing legacy fields into new forms.
 
 ### Checklist
 
-- [ ] Add context writes:
+- [x] Add context writes:
   - `CbcData.Surveys.update_site_survey/3`
   - `CbcData.Surveys.delete_site_survey/2`
   - `CbcData.Files.append_attachments/3`
-- [ ] Map editable legacy fields to normalized fields and explicitly reject or
+- [x] Map editable legacy fields to normalized fields and explicitly reject or
       ignore unknown/unsafe fields.
-- [ ] Reset `approved`, `approved_by`, and `approved_at` on edits, preserving the
+- [x] Reset `approved`, `approved_by`, and `approved_at` on edits, preserving the
       current approval workflow.
-- [ ] Preserve owner/admin authorization using `created_by`/`updated_by` and the
+- [x] Preserve owner/admin authorization using `created_by`/`updated_by` and the
       existing session role.
-- [ ] Audit updates, approvals, attachment additions, and deletes.
-- [ ] Branch `MongoDBController.update_document/2` and
+- [x] Audit updates, approvals, attachment additions, and deletes.
+- [x] Branch `MongoDBController.update_document/2` and
       `delete_document/2` on the backend.
-- [ ] Re-enable `can_edit` for SQL documents when the user is an owner or admin.
-- [ ] Decide and implement delete semantics:
+- [x] Re-enable `can_edit` for SQL documents when the user is an owner or admin.
+- [x] Decide and implement delete semantics:
   - attachment metadata is removed
   - stored bytes are removed only when no other attachment references them
-- [ ] Add tests for:
+- [x] Add tests for:
   - owner edit
   - admin edit
   - non-owner rejection
   - approval reset after edit
   - delete and attachment cleanup
   - audit trail
-- [ ] Commit: `Port document editing and deletion to Ecto`
+- [x] Commit: `Port document editing and deletion to Ecto`
 
 **Acceptance:** SQL survey/document records can be edited and deleted from the
 existing UI, with approval and audit behavior preserved.
