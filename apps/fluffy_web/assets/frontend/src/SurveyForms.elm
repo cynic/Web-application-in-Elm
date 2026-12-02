@@ -28,6 +28,7 @@ type alias Flags =
     { csrfToken : String
     , baseUrl : String
     , formOptions : FormOptions
+    , form : String
     }
 
 
@@ -123,10 +124,30 @@ type Msg
 
 flagsDecoder : D.Decoder Flags
 flagsDecoder =
-    D.map3 Flags
+    D.map4 Flags
         (D.field "csrfToken" D.string)
         (D.field "baseUrl" D.string)
         (D.field "formOptions" Options.decoder)
+        (D.oneOf [ D.field "form" D.string, D.succeed "" ])
+
+
+formFromString : String -> Form
+formFromString value =
+    case value of
+        "survey-weeds-agents" ->
+            SurveyWeedsAgents
+
+        "water-hyacinth" ->
+            WaterHyacinth
+
+        "agent-release" ->
+            AgentRelease
+
+        "site-admin" ->
+            SiteAdmin
+
+        _ ->
+            SiteInspection
 
 
 initialRow : List WeedOption -> SurveyRow
@@ -153,7 +174,7 @@ init : D.Value -> ( Model, Cmd Msg )
 init rawFlags =
     case D.decodeValue flagsDecoder rawFlags of
         Ok flags ->
-            ( { active = SiteInspection
+            ( { active = formFromString flags.form
               , csrfToken = flags.csrfToken
               , baseUrl = flags.baseUrl
               , options = flags.formOptions

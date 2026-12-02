@@ -52,6 +52,37 @@ view model =
             , p [ class "hero-subtitle" ] [ text "Enhancing access to biological control data for research and collaboration." ]
             , div [ class "hero-image", style "background-image" "url(/images/Mass_rearings.png)" ] []
             ]
+        , section [ id "data-portal", class "homepage-quick-actions" ]
+            [ h2 [ class "homepage-quick-heading" ] [ text "Explore the data portal" ]
+            , p [ class "homepage-quick-description" ]
+                [ text "Browse survey records, add new observations, or look up site and location reference data." ]
+            , div [ class "homepage-quick-grid" ]
+                [ quickAction
+                    "bi-search"
+                    "Browse surveys"
+                    "Search and filter biological control survey records."
+                    "Open survey collection"
+                    "/surveys"
+                , quickAction
+                    "bi-cloud-arrow-up"
+                    "Add survey data"
+                    "Open the online forms or upload a CSV file."
+                    "Start data entry"
+                    "/uploadpage"
+                , quickAction
+                    "bi-geo-alt"
+                    "Sites & locations"
+                    "Look up survey sites and the localities behind them."
+                    "Browse sites"
+                    "/records/sites"
+                , quickAction
+                    "bi-journal-bookmark"
+                    "Reference records"
+                    "Browse countries, continents, implementers, and other reference data."
+                    "Open records"
+                    "/records"
+                ]
+            ]
         , section [ id "features", class "homepage-features" ]
             [ featureCard
                 "news"
@@ -96,6 +127,23 @@ view model =
                     , span [ class "homepage-feature-arrow" ] [ text " →" ]
                     ]
                 ]
+            ]
+        ]
+
+
+quickAction : String -> String -> String -> String -> String -> Html Msg
+quickAction iconClass titleText description linkText destination =
+    a
+        [ href destination
+        , class "homepage-quick-card"
+        ]
+        [ div [ class "homepage-quick-icon" ]
+            [ i [ class ("bi " ++ iconClass) ] [] ]
+        , h3 [ class "homepage-quick-title" ] [ text titleText ]
+        , p [ class "homepage-quick-text" ] [ text description ]
+        , span [ class "homepage-quick-link" ]
+            [ text linkText
+            , text " →"
             ]
         ]
 

@@ -304,43 +304,6 @@ viewContent model =
             , attribute "href" "/assets/app.css"
             ]
             []
-        , nav
-            [ class "survey-nav" ]
-            [ div [ class "site-content-width survey-nav-inner" ]
-                [ div [ class "brand-container" ]
-                    [ img
-                        [ Html.Attributes.src "/images/images.png"
-                        , Html.Attributes.alt "Logo"
-                        , class "logo"
-                        ]
-                        []
-                    , div [ class "brand-title" ] [ text "CBC" ]
-                    ]
-                , ul [ class "nav-items" ]
-                    [ li []
-                        [ a [ href "/home", class "nav-link" ] [ text "HOME" ] ]
-                    , li [ class "group" ]
-                        [ a [ href "#", class "nav-link" ] [ text "DATA" ]
-                        , ul [ class "dropdown" ]
-                            [ li []
-                                [ a [ href "/combined", class "dropdown-link" ]
-                                    [ text "Survey Data" ]
-                                ]
-                            , li []
-                                [ a [ href "/publish", class "dropdown-link" ]
-                                    [ text "Publish Data" ]
-                                ]
-                            ]
-                        ]
-                    , li []
-                        [ a [ href "/records", class "nav-link" ] [ text "RECORDS" ] ]
-                    , li []
-                        [ a [ href "/contact", class "nav-link" ] [ text "CONTACT" ] ]
-                    , li []
-                        [ a [ href "/help", class "nav-link" ] [ text "HELP" ] ]
-                    ]
-                ]
-            ]
         , main_ [ class "collection-page site-content-width" ]
             [ div [ class "collection-header" ]
                 [ div []
@@ -413,79 +376,6 @@ viewContent model =
                         , class "collection-pagination-button"
                         ]
                         [ text "Next" ]
-                    ]
-                ]
-            ]
-        , footer [ class "footer" ]
-            [ div [ class "site-content-width" ]
-                [ div [ class "footer-content" ]
-                    [ div [ class "footer-section" ]
-                        [ h3 [ class "footer-title" ] [ text "CBC" ]
-                        , p [ class "footer-text" ]
-                            [ text "Enhancing access to biological control data" ]
-                        ]
-                    , div [ class "footer-section" ]
-                        [ h3 [ class "footer-title" ] [ text "Quick Links" ]
-                        , ul []
-                            [ li []
-                                [ a [ href "#", class "footer-link" ]
-                                    [ text "Privacy Policy" ]
-                                ]
-                            , li []
-                                [ a [ href "#", class "footer-link" ]
-                                    [ text "Terms of Service" ]
-                                ]
-                            , li []
-                                [ a [ href "/contact", class "footer-link" ]
-                                    [ text "Contact Us" ]
-                                ]
-                            ]
-                        ]
-                    , div [ class "footer-section" ]
-                        [ h3 [ class "footer-title" ] [ text "Connect With Us" ]
-                        , div [ class "social-icons" ]
-                            [ a
-                                [ href "/api/facebook"
-                                , class "fa fa-facebook"
-                                , target "_blank"
-                                , rel "noopener noreferrer"
-                                , attribute "aria-label" "CBC on Facebook"
-                                , title "Facebook"
-                                ]
-                                []
-                            , a
-                                [ href "/api/x"
-                                , class "fa fa-twitter"
-                                , target "_blank"
-                                , rel "noopener noreferrer"
-                                , attribute "aria-label" "CBC on X"
-                                , title "X"
-                                ]
-                                []
-                            , a
-                                [ href "/api/instagram"
-                                , class "fa fa-instagram"
-                                , target "_blank"
-                                , rel "noopener noreferrer"
-                                , attribute "aria-label" "CBC on Instagram"
-                                , title "Instagram"
-                                ]
-                                []
-                            , a
-                                [ href "/api/linkedIn"
-                                , class "fa fa-linkedin"
-                                , target "_blank"
-                                , rel "noopener noreferrer"
-                                , attribute "aria-label" "CBC on LinkedIn"
-                                , title "LinkedIn"
-                                ]
-                                []
-                            ]
-                        ]
-                    ]
-                , div [ class "footer-credits" ]
-                    [ p []
-                        [ text "© 2025 Center for Biological Control. All rights reserved." ]
                     ]
                 ]
             ]

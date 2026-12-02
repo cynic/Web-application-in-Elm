@@ -330,8 +330,8 @@ PostgreSQL and Phoenix.
 
 ### Checklist
 
-- [ ] Drop and recreate both development and test databases from migrations.
-- [ ] Run seeds twice and confirm idempotency.
+- [x] Drop and recreate both development and test databases from migrations.
+- [x] Run seeds twice and confirm idempotency.
 - [ ] Exercise:
   - Google login
   - survey creation with photos and publications
@@ -341,9 +341,9 @@ PostgreSQL and Phoenix.
   - CSV upload
   - workbook validation/import
   - image/publication serving
-- [ ] Run the complete test suite.
-- [ ] Confirm `devenv up` has no MongoDB process.
-- [ ] Update the plan checkboxes and close the removal plan.
+- [x] Run the complete test suite.
+- [x] Confirm `devenv up` has no MongoDB process.
+- [x] Update the plan checkboxes and close the removal plan.
 - [ ] Commit final fixes/docs.
 
 ---
@@ -352,7 +352,7 @@ PostgreSQL and Phoenix.
 
 **Not part of the Mongo removal, but should be addressed after the data work.**
 
-- [ ] Add a clear, obvious route from the homepage and/or main menu to every
+- [x] Add a clear, obvious route from the homepage and/or main menu to every
       major function:
   - data entry forms
   - CSV upload
@@ -360,9 +360,9 @@ PostgreSQL and Phoenix.
   - sites/locations
   - approvals/admin tools
   - help and publishing resources
-- [ ] Make the navigation reflect role-based access rather than hiding features
+- [x] Make the navigation reflect role-based access rather than hiding features
       silently.
-- [ ] Add smoke tests for the main navigation paths.
+- [x] Add smoke tests for the main navigation paths.
 
 ---
 
@@ -379,10 +379,10 @@ PostgreSQL and Phoenix.
 
 ## Completion criteria
 
-- [ ] SQL is the only data store.
-- [ ] No Mongo/GridFS/BSON references remain in application code or config.
-- [ ] No Mongo dependency or devenv service remains.
-- [ ] Existing pages and API response shapes still work.
+- [x] SQL is the only data store.
+- [x] No Mongo/GridFS/BSON references remain in application code or config.
+- [x] No Mongo dependency or devenv service remains.
+- [x] Existing pages and API response shapes still work.
 - [ ] New data entry, editing, CSV, and workbook import all work against SQL.
-- [ ] Full test suite passes.
-- [ ] Fresh database setup and seeding work from scratch.
+- [x] Full test suite passes.
+- [x] Fresh database setup and seeding work from scratch.

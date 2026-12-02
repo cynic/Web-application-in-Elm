@@ -68,4 +68,6 @@ file-storage notes.
 - `/uploading` provides the site inspection, survey, WH, release, and site forms
 - `/surveys` and `/combined` show survey records
 - `/records` shows reference collections
+- `/records/sites` and `/records/locations` show site and locality records
+- `/help` explains data entry, records, access, and administration
 - `/admin/migration` imports the CBC workbook

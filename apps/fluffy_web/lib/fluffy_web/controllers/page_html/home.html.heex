@@ -9,12 +9,14 @@
   <%= raw "import { start_elm } from \"/js/" <> @js_file <> ".js\";" %>
   const params = new URLSearchParams(window.location.search);
   const collection = params.get("collection");
+  const form = params.get("form");
   const formOptions = <%= raw(Jason.encode!(assigns[:form_options] || %{}) |> String.replace("</", "<\\/")) %>;
-  
+
   const flags = {
     baseUrl: window.location.origin,
     csrfToken: document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
     collection: collection || "",
+    form: form || "",
     formOptions: formOptions
   };
   function validateFlags(flags) {

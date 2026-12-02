@@ -124,6 +124,8 @@ referenceCard ( iconClass, label ) =
     let
         isEnabled =
             label == "Surveys"
+                || label == "Sites"
+                || label == "Locations"
                 || label == "Continents"
                 || label == "Countries"
                 || label == "Implementers"
@@ -132,6 +134,12 @@ referenceCard ( iconClass, label ) =
             case label of
                 "Surveys" ->
                     "/surveys"
+
+                "Sites" ->
+                    "/records/sites"
+
+                "Locations" ->
+                    "/records/locations"
 
                 "Continents" ->
                     "/records/continents"

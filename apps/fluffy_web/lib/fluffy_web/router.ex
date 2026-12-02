@@ -4,6 +4,7 @@ defmodule FluffyWeb.Router do
   pipeline :browser do
     plug(:accepts, ["html"])
     plug(:fetch_session)
+    plug(FluffyWeb.Plugs.PageContext)
     plug(:fetch_live_flash)
     plug(:put_root_layout, html: {FluffyWeb.Layouts, :root})
     plug(:protect_from_forgery)
@@ -44,6 +45,8 @@ defmodule FluffyWeb.Router do
     get("/auth/google", GoogleAuthController, :request)
     get("/auth/google/callback", GoogleAuthController, :callback)
     get("/records", PageController, :home, private: %{:javascript => "records"})
+    get("/records/sites", PageController, :home, private: %{:javascript => "sites"})
+    get("/records/locations", PageController, :home, private: %{:javascript => "locations"})
     get("/records/continents", PageController, :home, private: %{:javascript => "continents"})
     get("/records/countries", PageController, :home, private: %{:javascript => "countries"})
     get("/logout", GoogleAuthController, :logout)

@@ -49,6 +49,8 @@ defmodule FluffyWeb.MongoDBController do
   @collection_listing_paths %{
     "Countries" => "/records/countries",
     "Continents" => "/records/continents",
+    "Locations" => "/records/locations",
+    "Sites" => "/records/sites",
     "Surveys" => "/surveys",
     "Implementers" => "/records/implementers"
   }

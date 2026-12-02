@@ -30,25 +30,43 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const button = document.getElementById("mobile-menu-button");
-      const navigation = document.getElementById("mobile-navigation");
+      const navigation = document.getElementById("site-navigation");
 
-      if (!button || !navigation) return;
+      if (button && navigation) {
+        button.addEventListener("click", function () {
+          const isOpen = navigation.classList.toggle("mobile-menu-open");
 
-      button.addEventListener("click", function () {
-        const isOpen = navigation.classList.toggle("mobile-menu-open");
+          button.setAttribute("aria-expanded", String(isOpen));
+          button.setAttribute(
+            "aria-label",
+            isOpen ? "Close navigation menu" : "Open navigation menu"
+          );
 
-        button.setAttribute("aria-expanded", String(isOpen));
-        button.setAttribute(
-          "aria-label",
-          isOpen ? "Close navigation menu" : "Open navigation menu"
-        );
+          const icon = button.querySelector("i");
 
-        const icon = button.querySelector("i");
+          if (icon) {
+            icon.classList.toggle("fa-bars", !isOpen);
+            icon.classList.toggle("fa-times", isOpen);
+          }
+        });
+      }
 
-        if (icon) {
-          icon.classList.toggle("fa-bars", !isOpen);
-          icon.classList.toggle("fa-times", isOpen);
-        }
+      document.querySelectorAll(".nav-dropdown-trigger").forEach(function (trigger) {
+        trigger.addEventListener("click", function () {
+          const group = trigger.closest(".group");
+          if (!group) return;
+
+          const isOpen = group.classList.toggle("dropdown-open");
+          trigger.setAttribute("aria-expanded", String(isOpen));
+
+          document.querySelectorAll(".group.dropdown-open").forEach(function (other) {
+            if (other !== group) {
+              other.classList.remove("dropdown-open");
+              const otherTrigger = other.querySelector(".nav-dropdown-trigger");
+              if (otherTrigger) otherTrigger.setAttribute("aria-expanded", "false");
+            }
+          });
+        });
       });
     });
   </script>
@@ -71,41 +89,151 @@
 
   <!-- Navbar -->
     <header class="site-header">
-      <nav class="site-navbar site-content-width">
-        <div class="brand-container">
+      <nav class="site-navbar site-content-width" aria-label="Main navigation">
+        <a href="/home" class="brand-container brand-link" aria-label="CBC data portal home">
           <img src="/images/images.png" alt="Logo" class="logo" />
-          <div class="brand-title">CBC</div>
-        </div>
+          <span class="brand-title">CBC</span>
+        </a>
 
-        <div class="nav-right">
+        <button
+          id="mobile-menu-button"
+          class="mobile-menu-button"
+          type="button"
+          aria-controls="site-navigation"
+          aria-expanded="false"
+          aria-label="Open navigation menu"
+        >
+          <i class="fa fa-bars" aria-hidden="true"></i>
+          <span>Menu</span>
+        </button>
+
+        <div class="nav-right" id="site-navigation">
           <ul class="nav-items">
             <li>
-              <a href="/home" class="nav-link">HOME</a>
+              <a href="/home" class={nav_link_class(assigns[:current_path], "/home")}>HOME</a>
             </li>
 
             <li class="group">
-              <span class="nav-link nav-dropdown-trigger">DATA</span>
+              <button
+                type="button"
+                class="nav-link nav-dropdown-trigger"
+                aria-expanded="false"
+              >DATA</button>
               <ul class="dropdown">
-                <li><a href="/combined" class="dropdown-link">Survey Data</a></li>
-                <li><a href="/publish" class="dropdown-link">Resources</a></li>
+                <li><a href="/combined" class="dropdown-link">Combined survey data</a></li>
+                <li><a href="/surveys" class="dropdown-link">Survey collection</a></li>
+                <li><a href="/records/sites" class="dropdown-link">Sites</a></li>
+                <li><a href="/records/locations" class="dropdown-link">Locations</a></li>
               </ul>
             </li>
 
             <li class="group">
-              <a href="/records" class="nav-link">RECORDS</a>
+              <button
+                type="button"
+                class="nav-link nav-dropdown-trigger"
+                aria-expanded="false"
+              >ADD DATA</button>
+              <ul class="dropdown">
+                <%= if assigns[:profile] do %>
+                  <li><a href="/uploadpage" class="dropdown-link">Upload overview</a></li>
+                  <li>
+                    <a href="/uploading?form=site-inspection" class="dropdown-link">
+                      Site inspection
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/uploading?form=survey-weeds-agents" class="dropdown-link">
+                      Survey weeds &amp; agents
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/uploading?form=water-hyacinth" class="dropdown-link">
+                      Water hyacinth
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/uploading?form=agent-release" class="dropdown-link">
+                      Agent release
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/uploading?form=site-admin" class="dropdown-link">
+                      Site administration
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="/csvupload?collection=Surveys&return=%2Fuploadpage"
+                      class="dropdown-link"
+                    >CSV upload</a>
+                  </li>
+                <% else %>
+                  <li>
+                    <a href="/uploadpage" class="dropdown-link">Sign in to add data</a>
+                  </li>
+                  <li>
+                    <a href="/help#data-entry" class="dropdown-link">Data entry guide</a>
+                  </li>
+                <% end %>
+              </ul>
+            </li>
+
+            <li class="group">
+              <a href="/records" class={nav_link_class(assigns[:current_path], "/records")}>
+                RECORDS
+              </a>
+              <ul class="dropdown">
+                <li><a href="/records" class="dropdown-link">Records overview</a></li>
+                <li><a href="/records/sites" class="dropdown-link">Sites</a></li>
+                <li><a href="/records/locations" class="dropdown-link">Locations</a></li>
+                <li><a href="/records/countries" class="dropdown-link">Countries</a></li>
+                <li><a href="/records/continents" class="dropdown-link">Continents</a></li>
+              </ul>
             </li>
 
             <li>
-              <a href="/contact" class="nav-link">CONTACT</a>
+              <a href="/publish" class={nav_link_class(assigns[:current_path], "/publish")}>
+                RESOURCES
+              </a>
             </li>
 
             <li>
-              <a href="/help" class="nav-link">HELP</a>
+              <a href="/help" class={nav_link_class(assigns[:current_path], "/help")}>HELP</a>
             </li>
+
+            <li>
+              <a href="/contact" class={nav_link_class(assigns[:current_path], "/contact")}>
+                CONTACT
+              </a>
+            </li>
+
+            <%= if assigns[:is_admin] do %>
+              <li class="group">
+                <button
+                  type="button"
+                  class="nav-link nav-dropdown-trigger nav-admin-trigger"
+                  aria-expanded="false"
+                >ADMIN</button>
+                <ul class="dropdown">
+                  <li>
+                    <a href="/surveys" class="dropdown-link">Review &amp; approve surveys</a>
+                  </li>
+                  <li>
+                    <a href="/admin/migration" class="dropdown-link">Workbook migration</a>
+                  </li>
+                  <li>
+                    <a href="/records/implementers" class="dropdown-link">Implementers</a>
+                  </li>
+                </ul>
+              </li>
+            <% end %>
           </ul>
 
           <div class="auth-links">
             <%= if assigns[:profile] do %>
+              <%= if assigns[:is_admin] do %>
+                <span class="role-badge">ADMIN</span>
+              <% end %>
               <.profile name={@profile.given_name} picture={@profile.picture} />
             <% else %>
               <.login_link oauth_url={assigns[:oauth_url] || "#"} />
@@ -142,8 +270,11 @@
           <div class="footer-section">
             <h3 class="footer-title">Quick Links</h3>
             <ul>
-              <li><a href="#" class="footer-link">Privacy Policy</a></li>
-              <li><a href="#" class="footer-link">Terms of Service</a></li>
+              <li><a href="/surveys" class="footer-link">Survey collection</a></li>
+              <li><a href="/uploadpage" class="footer-link">Add survey data</a></li>
+              <li><a href="/records/sites" class="footer-link">Sites</a></li>
+              <li><a href="/records/locations" class="footer-link">Locations</a></li>
+              <li><a href="/help" class="footer-link">Help</a></li>
               <li><a href="/contact" class="footer-link">Contact Us</a></li>
             </ul>
           </div>
