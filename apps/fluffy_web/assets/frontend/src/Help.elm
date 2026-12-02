@@ -30,6 +30,7 @@ main =
                 , helpLink "/uploading?form=agent-release" "Agent release form"
                 , helpLink "/uploading?form=site-admin" "Site administration form"
                 , helpLink "/csvupload?collection=Surveys&return=%2Fuploadpage" "Upload a CSV file"
+                , helpLink "/help/csv" "CSV format guide"
                 ]
             , helpCard
                 "Sites and reference data"

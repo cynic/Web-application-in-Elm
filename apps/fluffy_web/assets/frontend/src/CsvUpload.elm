@@ -103,6 +103,12 @@ view model =
                     [ text model.collection ]
                 , text "."
                 ]
+            , p [ class "csv-upload-guide-link" ]
+                [ text "Not sure which columns are required? "
+                , a [ href "/help/csv" ]
+                    [ text "Read the CSV format guide" ]
+                , text "."
+                ]
             ]
 
         , section [ class "csv-upload-panel" ]

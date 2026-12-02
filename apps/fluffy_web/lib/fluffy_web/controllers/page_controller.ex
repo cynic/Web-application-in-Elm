@@ -16,6 +16,10 @@ defmodule FluffyWeb.PageController do
     )
   end
 
+  def csv_guide(conn, _params) do
+    render(conn, :csv_guide)
+  end
+
   def upload(conn, params) do
     missing_fields = ControllerHelpers.missing_required_fields(params)
 

@@ -15,7 +15,23 @@ defmodule FluffyWeb.NavigationTest do
     assert body =~ ~s(href="/records/continents")
     assert body =~ ~s(href="/publish")
     assert body =~ ~s(href="/help")
+    assert body =~ ~s(href="/help/csv")
     assert body =~ ~s(href="/contact")
+  end
+
+  test "CSV format guide documents supported formats", %{conn: conn} do
+    body = conn |> get(~p"/help/csv") |> html_response(200)
+
+    assert body =~ "CSV format guide"
+    assert body =~ "all-or-nothing"
+    assert body =~ "SurveyWeedAgent"
+    assert body =~ "surveyId"
+    assert body =~ "siteInspectionWeedId"
+    assert body =~ "/csvupload?collection=Surveys"
+
+    for collection <- CbcData.CSV.supported() do
+      assert body =~ collection
+    end
   end
 
   test "admin tools are shown only to administrators", %{conn: conn} do

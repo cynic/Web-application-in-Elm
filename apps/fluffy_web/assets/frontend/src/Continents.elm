@@ -109,11 +109,6 @@ view model =
                     , onClick ExportCSV
                     ]
                     [ text "Export CSV" ]
-                , a
-                    [ href "/csvupload?collection=Continents&return=%2Frecords%2Fcontinents"
-                    , class "collection-import-button"
-                    ]
-                    [ text "Import using CSV" ]
                 ]
             ]
         , case model.error of

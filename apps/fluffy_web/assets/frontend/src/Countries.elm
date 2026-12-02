@@ -281,13 +281,6 @@ view model =
                 , p [ class "collection-description" ]
                     [ text "Browse and manage country reference data." ]
                 ]
-            , a
-                [ href ("/csvupload?collection=Countries&return="
-                    ++ Url.percentEncode (countriesUrl model.activeSearch model.currentPage)
-                  )
-                , class "collection-import-button"
-                ]
-                [ text "Import using CSV" ]
             ]
 
         , div [ class "collection-search-bar" ]

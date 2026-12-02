@@ -4909,3 +4909,185 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================
+   CSV FORMAT GUIDE
+   ========================================================== */
+
+.csv-guide-page {
+  padding-top: 3.5rem;
+  padding-bottom: 4rem;
+}
+
+.csv-guide-breadcrumb {
+  margin: 0 0 1.2rem;
+  font-size: 1.4rem;
+  color: #59687a;
+}
+
+.csv-guide-breadcrumb a {
+  color: #216e39;
+  font-weight: 700;
+}
+
+.csv-guide-title {
+  margin: 0 0 1rem;
+  font-size: 4.2rem;
+  font-weight: 700;
+  color: #17324d;
+}
+
+.csv-guide-intro {
+  max-width: 940px;
+  margin: 0 0 2rem;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 1.8rem;
+  line-height: 1.55;
+  color: #59687a;
+}
+
+.csv-guide-callout {
+  max-width: 940px;
+  margin: 0 0 3rem;
+  padding: 1.6rem 2rem;
+  border: 1px solid #cfe5d5;
+  border-left: 5px solid #26813b;
+  border-radius: 8px;
+  background: #f4faf6;
+  font-size: 1.5rem;
+  line-height: 1.5;
+  color: #31533d;
+}
+
+.csv-guide-section {
+  margin-bottom: 3.5rem;
+}
+
+.csv-guide-section h2 {
+  margin: 0 0 1.2rem;
+  font-size: 2.6rem;
+  color: #17324d;
+}
+
+.csv-guide-rules {
+  max-width: 1000px;
+  margin: 0;
+  padding-left: 2.2rem;
+}
+
+.csv-guide-rules li {
+  margin-bottom: 0.8rem;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 1.6rem;
+  line-height: 1.5;
+  color: #4b5b6b;
+}
+
+.csv-guide-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #dce3ea;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.csv-guide-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  font-size: 1.4rem;
+  line-height: 1.45;
+}
+
+.csv-guide-table th,
+.csv-guide-table td {
+  padding: 1.2rem 1.4rem;
+  border-bottom: 1px solid #e5e7eb;
+  vertical-align: top;
+  text-align: left;
+}
+
+.csv-guide-table thead th {
+  background: rgb(17, 71, 104);
+  color: #fff;
+  font-size: 1.3rem;
+  letter-spacing: 0.03em;
+}
+
+.csv-guide-table tbody th {
+  color: #17324d;
+  font-size: 1.4rem;
+  white-space: nowrap;
+}
+
+.csv-guide-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.csv-guide-table tbody tr:last-child th,
+.csv-guide-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.csv-guide-table code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: #eef2f6;
+  color: #17324d;
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+
+.csv-guide-table a {
+  color: #216e39;
+  font-weight: 700;
+}
+
+.csv-guide-example {
+  overflow-x: auto;
+  margin: 0.6rem 0 2rem;
+  padding: 1.4rem 1.6rem;
+  border-radius: 8px;
+  background: #172b43;
+  color: #f8fafc;
+  font-size: 1.35rem;
+  line-height: 1.5;
+}
+
+.csv-guide-back {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.csv-guide-back a,
+.csv-upload-guide-link a {
+  color: #216e39;
+  font-weight: 700;
+}
+
+.csv-upload-guide-link {
+  margin: 1rem 0 0;
+  font-size: 1.5rem;
+  color: #59687a;
+}
+
+@media (max-width: 768px) {
+  .csv-guide-page {
+    padding-top: 2rem;
+  }
+
+  .csv-guide-title {
+    font-size: 3.4rem;
+  }
+}
+
+.upload-error-guide-link {
+  margin: 1.5rem 0 0;
+  text-align: center;
+  font-size: 1.5rem;
+}
+
+.upload-error-guide-link a {
+  color: #216e39;
+  font-weight: 700;
+}

@@ -40,6 +40,7 @@ defmodule FluffyWeb.Router do
     get("/", PageController, :home, private: %{:javascript => "home"})
     get("/publish", PageController, :home, private: %{:javascript => "publish_data"})
     get("/help", PageController, :home, private: %{:javascript => "help"})
+    get("/help/csv", PageController, :csv_guide)
     get("/home", PageController, :home, private: %{:javascript => "home"})
     get("/contact", PageController, :home, private: %{:javascript => "contact"})
     get("/auth/google", GoogleAuthController, :request)

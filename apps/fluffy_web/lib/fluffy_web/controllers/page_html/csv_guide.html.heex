@@ -1,0 +1,249 @@
+<div class="csv-guide-page site-content-width animate-fade-in">
+  <p class="csv-guide-breadcrumb">
+    <a href="/uploadpage">Upload data</a>
+    <span aria-hidden="true">/</span>
+    CSV format guide
+  </p>
+
+  <h1 class="csv-guide-title">CSV format guide</h1>
+  <p class="csv-guide-intro">
+    CSV uploads add or update multiple records in one collection at a time. The
+    collection is selected before the upload; it is not read from the file.
+    Use a comma-separated UTF-8 file with a header row and one record per row.
+  </p>
+
+  <section class="csv-guide-callout">
+    <strong>Imports are all-or-nothing.</strong>
+    Every row is checked before the import is committed. If one row is invalid,
+    the whole file is rolled back. Re-uploading a corrected file is safe because
+    rows are matched by their identity columns.
+  </section>
+
+  <section class="csv-guide-section">
+    <h2>General rules</h2>
+    <ul class="csv-guide-rules">
+      <li>
+        The first row must contain column names. Header names are normalised, so
+        <code>Site ID</code>, <code>site_id</code>, and <code>siteId</code> all
+        refer to the same field.
+      </li>
+      <li>
+        Required identity values must not be blank. Optional cells may be left
+        empty.
+      </li>
+      <li>
+        Legacy identifiers must match existing records where the table says
+        “existing”. Numeric identifiers such as <code>surveyId</code>,
+        <code>swaid</code>, and <code>siteInspectionId</code> must be whole
+        numbers. <code>siteId</code> and <code>locationId</code> are text values.
+      </li>
+      <li>
+        Dates accept <code>YYYY-MM-DD</code> or <code>MM/DD/YYYY</code>. Surveys
+        may use a four-digit <code>year</code> when the exact date is unknown.
+      </li>
+      <li>
+        Existing identities are updated; identical rows are left unchanged.
+        Duplicate identities in one file are rejected.
+      </li>
+      <li>
+        Columns such as <code>_id</code>, <code>id</code> (except for
+        <code>SurveyControlAgents</code>), approval fields, timestamps,
+        <code>userLogin</code>, photos, publications, and
+        <code>geospatialCoordinates</code> are ignored.
+      </li>
+      <li>
+        Supported collections are listed below. Choosing any other collection
+        returns an error that lists the supported options.
+      </li>
+    </ul>
+  </section>
+
+  <section class="csv-guide-section">
+    <h2>Supported collections</h2>
+
+    <div class="csv-guide-table-wrapper">
+      <table class="csv-guide-table">
+        <thead>
+          <tr>
+            <th scope="col">Collection</th>
+            <th scope="col">Identity columns</th>
+            <th scope="col">Other required or useful columns</th>
+            <th scope="col">Notes</th>
+            <th scope="col">Upload</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">WeedNames</th>
+            <td><code>weedId</code></td>
+            <td><code>weedname</code>, <code>weedName</code>, or <code>name</code></td>
+            <td>Use the legacy weed identifier and display name.</td>
+            <td>
+              <a href="/csvupload?collection=WeedNames&return=%2Fhelp%2Fcsv">Upload</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">ControlAgents</th>
+            <td><code>controlAgentId</code></td>
+            <td><code>controlAgent</code> or <code>name</code></td>
+            <td>The legacy numeric identifier is also used as the agent code.</td>
+            <td>
+              <a href="/csvupload?collection=ControlAgents&return=%2Fhelp%2Fcsv">Upload</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Implementers</th>
+            <td><code>implementerId</code></td>
+            <td>
+              <code>firstName</code>, <code>surname</code>,
+              <code>organisation</code>, <code>officePhone</code>,
+              <code>email</code>, <code>postalAddress</code>
+            </td>
+            <td>Only the numeric identity is required.</td>
+            <td>
+              <a href="/csvupload?collection=Implementers&return=%2Fhelp%2Fcsv">Upload</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Locations</th>
+            <td><code>locationId</code></td>
+            <td>
+              <code>location</code>, <code>locationName</code>, or
+              <code>siteName</code>; optional <code>latitude</code>,
+              <code>longitude</code>, <code>latitudeWidth</code>,
+              <code>longitudeWidth</code>, <code>altitude</code>,
+              <code>amplitude</code>, <code>mapName</code>,
+              <code>mapZoom</code>, <code>qdgc</code>
+            </td>
+            <td>A display name is required in addition to the identity.</td>
+            <td>
+              <a href="/csvupload?collection=Locations&return=%2Fhelp%2Fcsv">Upload</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Sites</th>
+            <td><code>siteId</code></td>
+            <td>
+              <code>siteName</code> or <code>name</code>; optional
+              <code>locationId</code>, <code>location</code>,
+              <code>locationName</code>, <code>latitude</code>,
+              <code>longitude</code>, <code>waterBody</code>,
+              <code>riverSystem</code>, <code>province</code>,
+              <code>countryId</code>, <code>regionId</code>,
+              <code>municipalityId</code>, <code>qdgc</code>,
+              <code>contact</code>, <code>comments</code>
+            </td>
+            <td>
+              A site name is required. Sites can resolve an existing location or
+              create one from the location columns.
+            </td>
+            <td>
+              <a href="/csvupload?collection=Sites&return=%2Fhelp%2Fcsv">Upload</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Surveys</th>
+            <td><code>surveyId</code></td>
+            <td>
+              <code>siteId</code> or location columns; <code>date</code> or
+              <code>year</code>; optional <code>surveyType</code>,
+              <code>remarks</code>, <code>notes</code>, <code>weather</code>,
+              <code>dataCapturer</code>, <code>assessor</code>
+            </td>
+            <td>
+              A survey needs a resolvable site and a date or year. If the site
+              does not exist, it can be created from the row’s site/location
+              columns.
+            </td>
+            <td>
+              <a href="/csvupload?collection=Surveys&return=%2Fhelp%2Fcsv">Upload</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">SurveyWeedAgent</th>
+            <td><code>swaid</code></td>
+            <td>
+              <code>surveyId</code> (existing), <code>weedId</code> (existing),
+              optional <code>controlAgentId</code> (existing)
+            </td>
+            <td>
+              Creates or links the survey/weed observation. Leave
+              <code>controlAgentId</code> blank for a weed-only row.
+            </td>
+            <td>
+              <a href="/csvupload?collection=SurveyWeedAgent&return=%2Fhelp%2Fcsv">
+                Upload
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">SurveyControlAgents</th>
+            <td><code>id</code></td>
+            <td>
+              <code>surveyId</code> (existing), <code>controlAgentId</code>
+              (existing)
+            </td>
+            <td>Links a control agent to the whole survey.</td>
+            <td>
+              <a href="/csvupload?collection=SurveyControlAgents&return=%2Fhelp%2Fcsv">
+                Upload
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">SiteInspections</th>
+            <td><code>siteInspectionId</code></td>
+            <td>
+              <code>siteId</code> or location columns; optional
+              <code>inspectionDate</code>, <code>comments</code>
+            </td>
+            <td>The site must resolve before the inspection is imported.</td>
+            <td>
+              <a href="/csvupload?collection=SiteInspections&return=%2Fhelp%2Fcsv">
+                Upload
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">SiteInspectionWeeds</th>
+            <td><code>siteInspectionWeedId</code></td>
+            <td>
+              <code>siteInspectionId</code> (existing), <code>weedId</code>
+              (existing), optional <code>status</code>, <code>description</code>
+            </td>
+            <td>
+              <code>status</code> should be <code>true</code> for present or
+              <code>false</code> for absent. Other or blank values are recorded
+              as not recorded.
+            </td>
+            <td>
+              <a href="/csvupload?collection=SiteInspectionWeeds&return=%2Fhelp%2Fcsv">
+                Upload
+              </a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="csv-guide-section">
+    <h2>Examples</h2>
+    <p>A minimal surveys file:</p>
+    <pre class="csv-guide-example"><code>surveyId,siteId,date,surveyType,notes
+1001,S32E027CD-03-01,2026-11-30,Water hyacinth,Initial survey</code></pre>
+
+    <p>A minimal site-inspection weeds file:</p>
+    <pre class="csv-guide-example"><code>siteInspectionWeedId,siteInspectionId,weedId,status,description
+501,42,3,true,Present in the quadrat</code></pre>
+
+    <p>
+      Need to import a collection that is not listed here? Use the online forms
+      for now, or send the workbook data through the admin migration tool.
+    </p>
+  </section>
+
+  <p class="csv-guide-back">
+    <a href="/uploadpage">← Return to the upload overview</a>
+  </p>
+</div>

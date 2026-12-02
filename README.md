@@ -70,4 +70,5 @@ file-storage notes.
 - `/records` shows reference collections
 - `/records/sites` and `/records/locations` show site and locality records
 - `/help` explains data entry, records, access, and administration
+- `/help/csv` documents supported CSV upload formats
 - `/admin/migration` imports the CBC workbook
