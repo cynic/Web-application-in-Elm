@@ -214,38 +214,39 @@ schema, replacing the Mongo importer.
 
 ### Checklist
 
-- [ ] Add staging migrations:
+- [x] Add staging migrations:
   - `import_batches`
   - `staged_records` with source, sheet, row number, raw JSONB, status, errors
-- [ ] Move or wrap the workbook reader as `CbcData.Import.Workbook`.
-- [ ] Keep validation separate from import and make it read-only.
-- [ ] Map workbook sheets to SQL tables, starting with the sheets already used
-      by the current importer:
+- [x] Move or wrap the workbook reader as `CbcData.Import.Workbook`.
+- [x] Keep validation separate from import and make it read-only.
+- [x] Map workbook sheets to SQL tables:
+  - Survey images metadata is skipped for now.
   - Surveys
-  - SiteInspections / SiteInspectionWeeds (or quarantine until understood)
+  - SiteInspections / SiteInspectionWeeds
   - Locations / Sites
-  - Municipalities / Districts / Regions / Countries / Continents
   - WeedNames / ControlAgents / SurveyControlAgents / SurveyWeedAgent
+  - Implementers
+- [ ] Map the remaining sheets:
+  - Municipalities / Districts / Regions / Countries / Continents
   - WHMeasurements / WHMeasurementsReadings
   - BAR
-  - Implementers
   - SurveyImages metadata
-- [ ] Quarantine unresolved or conflicting site IDs instead of guessing.
-- [ ] Produce a validation/reconciliation report, including:
+- [x] Quarantine unresolved or conflicting site IDs instead of guessing.
+- [x] Produce a validation/reconciliation report, including:
   - unresolved legacy site IDs
   - duplicate identities
   - unsupported sheets
   - rows that cannot be mapped
-- [ ] Make imports idempotent by legacy identifier and batch.
-- [ ] Audit every imported row with `source: "etl"` and the batch ID.
-- [ ] Replace the Mongo importer in `MigrationController`.
-- [ ] Add tests for:
+- [x] Make imports idempotent by legacy identifier and batch.
+- [x] Audit every imported row with `source: "etl"` and the batch ID.
+- [x] Branch the Mongo importer in `MigrationController` to the SQL importer.
+- [x] Add tests for:
   - validation without writes
   - successful import
   - rerun without duplicates
   - conflict/quarantine report
   - audit rows
-- [ ] Commit: `Add SQL workbook migration and staging tables`
+- [x] Commit: `Add SQL workbook migration and staging tables`
 
 **Acceptance:** The admin migration page validates and imports a workbook into
 PostgreSQL, produces a conflict report, and never writes to Mongo.

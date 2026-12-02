@@ -36,19 +36,22 @@ defmodule CbcData.CSV do
     if supported?(collection) do
       audit = audit |> Map.put_new(:source, "import")
 
-      Repo.transaction(fn ->
-        rows
-        |> Enum.with_index(2)
-        |> Enum.reduce(%{inserted: 0, updated: 0, unchanged: 0}, fn {row, row_number}, counts ->
-          case import_row(collection, row, audit) do
-            {:ok, outcome} ->
-              Map.update!(counts, outcome, &(&1 + 1))
+      Repo.transaction(
+        fn ->
+          rows
+          |> Enum.with_index(2)
+          |> Enum.reduce(%{inserted: 0, updated: 0, unchanged: 0}, fn {row, row_number}, counts ->
+            case import_row(collection, row, audit) do
+              {:ok, outcome} ->
+                Map.update!(counts, outcome, &(&1 + 1))
 
-            {:error, reason} ->
-              Repo.rollback({:row_error, row_number, reason})
-          end
-        end)
-      end)
+              {:error, reason} ->
+                Repo.rollback({:row_error, row_number, reason})
+            end
+          end)
+        end,
+        timeout: :infinity
+      )
     else
       {:error, {:unsupported_collection, collection}}
     end
@@ -568,6 +571,7 @@ defmodule CbcData.CSV do
   end
 
   defp parse_integer(value) when is_integer(value), do: value
+  defp parse_integer(value) when is_float(value) and value == trunc(value), do: trunc(value)
 
   defp parse_integer(value) when is_binary(value) do
     case Integer.parse(String.trim(value)) do

@@ -116,6 +116,23 @@ The picture directory contains 546 images across 2008, 2012, and 2013.
 | REF-04 | Source metadata codes | DataSource/Status/Access 1/2/9 | Exclude for now | No |
 | PROJ-01 | Projects/Areas sheets empty | 0 data rows | Ignore for now | No |
 
+## ETL quarantine expectations
+
+The SQL workbook import quarantines rows it cannot map safely rather than
+guessing:
+
+- Sites: 777 importable; 4 rows quarantined for duplicate site IDs.
+- Surveys: 1,867 importable; 45 unknown site IDs and 7 rows without a usable
+  date/year are quarantined.
+- SurveyWeedAgent: 2,093 importable; 72 rows reference a quarantined survey.
+- SurveyControlAgents: 860 importable; 44 rows reference a quarantined survey.
+- SiteInspections: 777 importable; 4 rows reference a quarantined site.
+- SiteInspectionWeeds: 3,885 importable; 20 rows reference a quarantined
+  inspection.
+
+These counts are computed from the current `data/CBCDPv25.xlsx` and should be
+treated as reconciliation hints, not fixed production numbers.
+
 ## Specific site conflicts
 
 ### `S32E027CD-03-01`

@@ -30,7 +30,8 @@ defmodule CbcData.MixProject do
       {:ecto_sql, "~> 3.14"},
       {:postgrex, "~> 0.23"},
       {:geo_postgis, "~> 3.7"},
-      {:jason, "~> 1.4"}
+      {:jason, "~> 1.4"},
+      {:xlsxir, "~> 1.6"}
     ]
   end
 

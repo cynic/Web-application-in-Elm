@@ -1,8 +1,9 @@
 defmodule FluffyWeb.MigrationController do
   use FluffyWeb, :controller
 
-  alias WaterWeeds.Migration.Importer
+  alias CbcData.Import
   alias FluffyWeb.{DriveAuth, HistoricalPhotoImporter, MigrationJobs}
+  alias WaterWeeds.Migration.Importer, as: MongoImporter
   require Logger
 
   def index(conn, _params) do
@@ -13,18 +14,27 @@ defmodule FluffyWeb.MigrationController do
     case get_session(conn, :migration_workbook_path) do
       path when is_binary(path) ->
         if File.regular?(path) do
-          case Importer.validate(path) do
+          case validate_path(path) do
             {:ok, validation} ->
-              render(conn, :validation, auth_assigns(conn) ++ [
-                filename: get_session(conn, :migration_workbook_name) || "CBC workbook",
-                validation: validation
-              ])
-            {:error, _} -> redirect(conn, to: ~p"/admin/migration")
+              render(
+                conn,
+                :validation,
+                auth_assigns(conn) ++
+                  [
+                    filename: get_session(conn, :migration_workbook_name) || "CBC workbook",
+                    validation: validation
+                  ]
+              )
+
+            {:error, _} ->
+              redirect(conn, to: ~p"/admin/migration")
           end
         else
           redirect(conn, to: ~p"/admin/migration")
         end
-      _ -> redirect(conn, to: ~p"/admin/migration")
+
+      _ ->
+        redirect(conn, to: ~p"/admin/migration")
     end
   end
 
@@ -34,17 +44,26 @@ defmodule FluffyWeb.MigrationController do
         render(conn, :processing, auth_assigns(conn) ++ [job: job, job_id: id])
 
       {:ok, %{status: :completed, result: result} = job} ->
-        render(conn, :success, auth_assigns(conn) ++ [
-          result: result,
-          filename: job.filename
-        ])
+        render(
+          conn,
+          :success,
+          auth_assigns(conn) ++
+            [
+              result: result,
+              filename: job.filename
+            ]
+        )
 
       {:ok, %{status: :failed} = job} ->
         conn
-        |> put_flash(:error, "Migration did not finish: #{inspect(job.reason)}. Already imported records remain unchanged. Revalidate and retry to resume.")
+        |> put_flash(
+          :error,
+          "Migration did not finish: #{inspect(job.reason)}. Already imported records remain unchanged. Revalidate and retry to resume."
+        )
         |> redirect(to: ~p"/admin/migration")
 
-      _ -> send_resp(conn, 404, "Migration job not found")
+      _ ->
+        send_resp(conn, 404, "Migration job not found")
     end
   end
 
@@ -82,6 +101,65 @@ defmodule FluffyWeb.MigrationController do
   end
 
   defp import_workbook(conn, workbook_path) do
+    if FluffyWeb.DataBackend.sql?() do
+      import_sql_workbook(conn, workbook_path)
+    else
+      import_mongo_workbook(conn, workbook_path)
+    end
+  end
+
+  defp import_sql_workbook(conn, workbook_path) do
+    email = admin_email(conn)
+
+    cond do
+      not File.regular?(workbook_path) ->
+        conn
+        |> delete_session(:migration_workbook_path)
+        |> delete_session(:migration_workbook_name)
+        |> put_flash(
+          :error,
+          "The validated workbook is no longer available. Please upload it again."
+        )
+        |> redirect(to: ~p"/admin/migration")
+
+      true ->
+        filename = get_session(conn, :migration_workbook_name) || "CBC workbook"
+        job_id = MigrationJobs.create(email, filename)
+
+        case Task.Supervisor.start_child(FluffyWeb.MigrationTaskSupervisor, fn ->
+               try do
+                 case Import.run(workbook_path, email) do
+                   {:ok, data} ->
+                     MigrationJobs.finish(job_id, %{status: :completed, result: data})
+
+                   {:error, reason} ->
+                     MigrationJobs.finish(job_id, %{status: :failed, reason: reason})
+                 end
+               rescue
+                 exception ->
+                   Logger.error("CBC SQL migration job failed: #{Exception.message(exception)}")
+                   MigrationJobs.finish(job_id, %{status: :failed, reason: :unexpected_error})
+               after
+                 File.rm(workbook_path)
+               end
+             end) do
+          {:ok, _pid} ->
+            conn
+            |> delete_session(:migration_workbook_path)
+            |> delete_session(:migration_workbook_name)
+            |> redirect(to: ~p"/admin/migration/jobs/#{job_id}")
+
+          {:error, _reason} ->
+            File.rm(workbook_path)
+
+            conn
+            |> put_flash(:error, "Unable to start migration task.")
+            |> redirect(to: ~p"/admin/migration")
+        end
+    end
+  end
+
+  defp import_mongo_workbook(conn, workbook_path) do
     email = admin_email(conn)
     credential_id = get_session(conn, :drive_migration_token_id)
 
@@ -90,7 +168,10 @@ defmodule FluffyWeb.MigrationController do
         conn
         |> delete_session(:migration_workbook_path)
         |> delete_session(:migration_workbook_name)
-        |> put_flash(:error, "The validated workbook is no longer available. Please upload it again.")
+        |> put_flash(
+          :error,
+          "The validated workbook is no longer available. Please upload it again."
+        )
         |> redirect(to: ~p"/admin/migration")
 
       not DriveAuth.connected?(credential_id, email) ->
@@ -105,14 +186,18 @@ defmodule FluffyWeb.MigrationController do
         case Task.Supervisor.start_child(FluffyWeb.MigrationTaskSupervisor, fn ->
                try do
                  result =
-                   with {:ok, base} <- Importer.import(workbook_path),
-                        {:ok, photo_counts} <- HistoricalPhotoImporter.run(workbook_path, credential_id, email) do
+                   with {:ok, base} <- MongoImporter.import(workbook_path),
+                        {:ok, photo_counts} <-
+                          HistoricalPhotoImporter.run(workbook_path, credential_id, email) do
                      {:ok, Map.put(base, :photos, photo_counts)}
                    end
 
                  case result do
-                   {:ok, data} -> MigrationJobs.finish(job_id, %{status: :completed, result: data})
-                   {:error, reason} -> MigrationJobs.finish(job_id, %{status: :failed, reason: reason})
+                   {:ok, data} ->
+                     MigrationJobs.finish(job_id, %{status: :completed, result: data})
+
+                   {:error, reason} ->
+                     MigrationJobs.finish(job_id, %{status: :failed, reason: reason})
                  end
                rescue
                  exception ->
@@ -127,8 +212,10 @@ defmodule FluffyWeb.MigrationController do
             |> delete_session(:migration_workbook_path)
             |> delete_session(:migration_workbook_name)
             |> redirect(to: ~p"/admin/migration/jobs/#{job_id}")
+
           {:error, _reason} ->
             File.rm(workbook_path)
+
             conn
             |> put_flash(:error, "Unable to start migration task.")
             |> redirect(to: ~p"/admin/migration")
@@ -138,7 +225,7 @@ defmodule FluffyWeb.MigrationController do
 
   defp validate_workbook(conn, upload) do
     with {:ok, stored_path} <- store_workbook(upload),
-         {:ok, validation} <- Importer.validate(stored_path) do
+         {:ok, validation} <- validate_path(stored_path) do
       conn
       |> put_session(:migration_workbook_path, stored_path)
       |> put_session(:migration_workbook_name, upload.filename)
@@ -174,7 +261,9 @@ defmodule FluffyWeb.MigrationController do
       case File.cp(upload.path, destination) do
         :ok ->
           case File.chmod(destination, 0o600) do
-            :ok -> {:ok, destination}
+            :ok ->
+              {:ok, destination}
+
             {:error, reason} ->
               File.rm(destination)
               {:error, {:copy_failed, reason}}
@@ -198,6 +287,14 @@ defmodule FluffyWeb.MigrationController do
     "Workbook validation failed: #{inspect(reason)}"
   end
 
+  defp validate_path(path) do
+    if FluffyWeb.DataBackend.sql?() do
+      Import.validate(path)
+    else
+      MongoImporter.validate(path)
+    end
+  end
+
   defp admin_email(conn) do
     profile = get_session(conn, :profile) || %{}
     profile[:email] || profile["email"] || ""
@@ -205,7 +302,9 @@ defmodule FluffyWeb.MigrationController do
 
   defp auth_assigns(conn) do
     [
-      drive_connected: DriveAuth.connected?(get_session(conn, :drive_migration_token_id), admin_email(conn)),
+      sql?: FluffyWeb.DataBackend.sql?(),
+      drive_connected:
+        DriveAuth.connected?(get_session(conn, :drive_migration_token_id), admin_email(conn)),
       profile: get_session(conn, :profile),
       role: get_session(conn, :role),
       oauth_url: "/auth/google"
