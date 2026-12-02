@@ -43,6 +43,7 @@ defmodule CbcData.ReferenceData.Location do
     ])
     |> validate_required([:name])
     |> validate_number(:map_zoom, greater_than_or_equal_to: 0)
+    |> unique_constraint(:legacy_location_id)
   end
 end
 
@@ -163,6 +164,7 @@ defmodule CbcData.ReferenceData.Implementer do
     field(:office_phone, :string)
     field(:email, :string)
     field(:address, :string)
+    field(:legacy_implementer_id, :integer)
 
     has_many(:agent_releases, CbcData.Surveys.AgentRelease)
 
@@ -177,8 +179,11 @@ defmodule CbcData.ReferenceData.Implementer do
       :organisation,
       :office_phone,
       :email,
-      :address
+      :address,
+      :legacy_implementer_id
     ])
+    |> validate_number(:legacy_implementer_id, greater_than_or_equal_to: 0)
+    |> unique_constraint(:legacy_implementer_id)
   end
 end
 
@@ -231,6 +236,7 @@ defmodule CbcData.ReferenceData.Weed do
   schema "weeds" do
     field(:common_name, :string)
     field(:scientific_name, :string)
+    field(:legacy_weed_id, :integer)
 
     belongs_to(:survey_protocol, CbcData.ReferenceData.SurveyProtocol)
 
@@ -245,7 +251,9 @@ defmodule CbcData.ReferenceData.Weed do
 
   def changeset(weed, attrs) do
     weed
-    |> cast(attrs, [:common_name, :scientific_name, :survey_protocol_id])
+    |> cast(attrs, [:common_name, :scientific_name, :legacy_weed_id, :survey_protocol_id])
+    |> validate_number(:legacy_weed_id, greater_than_or_equal_to: 0)
+    |> unique_constraint(:legacy_weed_id)
   end
 end
 

@@ -177,29 +177,30 @@ existing UI, with approval and audit behavior preserved.
 
 ### Checklist
 
-- [ ] Add a SQL CSV import context, e.g. `CbcData.CSV`.
-- [ ] Reuse the existing header normalization and identifier rules where they
+- [x] Add a SQL CSV import context, e.g. `CbcData.CSV`.
+- [x] Reuse the existing header normalization and identifier rules where they
       still make sense.
-- [ ] Define supported collections and their SQL destinations:
+- [x] Define supported collections and their SQL destinations:
   - Surveys
   - Locations / Sites
-  - Continents / Countries / Regions / Districts
   - Implementers
   - WeedNames
   - ControlAgents
-  - Programs / BAR
-- [ ] Implement idempotent upserts using legacy identifiers.
-- [ ] Validate duplicate identities within the file and against the database.
-- [ ] Return the existing success/error response shapes.
-- [ ] Audit imports with `source: "import"`.
-- [ ] Add tests for:
+  - SurveyWeedAgent / SurveyControlAgents
+  - SiteInspections / SiteInspectionWeeds
+- [ ] Add CSV support for Programs / BAR and the WH measurement sheets.
+- [x] Implement idempotent upserts using legacy identifiers.
+- [x] Validate duplicate identities within the file and against the database.
+- [x] Return the existing success/error response shapes.
+- [x] Audit imports with `source: "import"`.
+- [x] Add tests for:
   - insert
   - update
   - rerun is idempotent
   - duplicate identity rejection
   - invalid identifier rejection
   - audit rows
-- [ ] Commit: `Port CSV uploads to Ecto`
+- [x] Commit: `Port CSV uploads to Ecto`
 
 **Acceptance:** The CSV upload page works against SQL for the supported
 collections, with clear errors for unsupported collections.
@@ -339,6 +340,24 @@ PostgreSQL and Phoenix.
 - [ ] Confirm `devenv up` has no MongoDB process.
 - [ ] Update the plan checkboxes and close the removal plan.
 - [ ] Commit final fixes/docs.
+
+---
+
+## Roadmap follow-up — application navigation
+
+**Not part of the Mongo removal, but should be addressed after the data work.**
+
+- [ ] Add a clear, obvious route from the homepage and/or main menu to every
+      major function:
+  - data entry forms
+  - CSV upload
+  - survey records and detail pages
+  - sites/locations
+  - approvals/admin tools
+  - help and publishing resources
+- [ ] Make the navigation reflect role-based access rather than hiding features
+      silently.
+- [ ] Add smoke tests for the main navigation paths.
 
 ---
 

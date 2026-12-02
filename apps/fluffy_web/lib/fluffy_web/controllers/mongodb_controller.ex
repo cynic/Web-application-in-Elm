@@ -28,6 +28,7 @@ defmodule FluffyWeb.MongoDBController do
     "SiteInspections" => ["siteInspectionId"],
     "SiteInspectionWeeds" => ["siteInspectionWeedId"],
     "Locations" => ["locationId"],
+    "Sites" => ["siteId"],
     "Districts" => ["districtId"],
     "Regions" => ["regionId"],
     "Continents" => ["continentId"],
@@ -1175,6 +1176,114 @@ defmodule FluffyWeb.MongoDBController do
   end
 
   defp process_csv_upload(conn, file_path, collection, email) do
+    if FluffyWeb.DataBackend.sql?() do
+      process_sql_csv_upload(conn, file_path, collection, email)
+    else
+      process_mongo_csv_upload(conn, file_path, collection, email)
+    end
+  end
+
+  defp process_sql_csv_upload(conn, file_path, collection, email) do
+    cond do
+      not CbcData.CSV.supported?(collection) ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{
+          error: "CSV upload is not available for #{collection}.",
+          message: "Supported SQL collections: #{Enum.join(CbcData.CSV.supported(), ", ")}"
+        })
+
+      File.stat!(file_path).size == 0 ->
+        conn
+        |> put_status(:bad_request)
+        |> render("upload_empty.html", message: "CSV file is empty", collection: collection)
+
+      true ->
+        identity_fields = Map.fetch!(@csv_identities, collection)
+
+        documents =
+          file_path
+          |> File.stream!()
+          |> CSV.decode(separator: ?,, headers: true)
+          |> Enum.flat_map(fn
+            {:ok, row} ->
+              document =
+                row
+                |> ControllerHelpers.normalize_keys()
+                |> Map.drop(@protected_fields -- identity_fields)
+                |> ControllerHelpers.add_date_dt()
+
+              [document]
+
+            {:error, reason} ->
+              Logger.warning("Skipping invalid CSV row: #{inspect(reason)}")
+              []
+          end)
+
+        cond do
+          documents == [] ->
+            conn
+            |> put_status(:bad_request)
+            |> json(%{error: "No valid data found in CSV"})
+
+          true ->
+            with :ok <- validate_csv_identities(documents, identity_fields),
+                 :ok <- validate_unique_csv_identities(documents, identity_fields),
+                 {:ok, normalized_documents} <-
+                   normalize_csv_documents(documents, collection),
+                 {:ok, counts} <-
+                   CbcData.CSV.import(collection, normalized_documents, %{
+                     source: "import",
+                     actor_email: email
+                   }) do
+              processed_count = counts.inserted + counts.updated + counts.unchanged
+
+              conn
+              |> put_status(:created)
+              |> render("upload_success.html",
+                message: "Upload successful",
+                collection: collection,
+                processed_count: processed_count
+              )
+            else
+              {:error, missing_fields} when is_list(missing_fields) ->
+                conn
+                |> put_status(:unprocessable_entity)
+                |> json(%{
+                  error: "CSV identifiers are missing",
+                  missing_fields: missing_fields
+                })
+
+              {:error, {:duplicate_csv_identities, identities}} ->
+                conn
+                |> put_status(:unprocessable_entity)
+                |> json(%{
+                  error: "Duplicate identities found in CSV",
+                  duplicate_identities: identities
+                })
+
+              {:error, {:row_error, row, reason}} ->
+                conn
+                |> put_status(:unprocessable_entity)
+                |> json(%{
+                  error: "Failed to import CSV row",
+                  row: row,
+                  reason: error_reason(reason)
+                })
+
+              {:error, reason} ->
+                conn
+                |> put_status(:unprocessable_entity)
+                |> json(%{error: "Failed to import CSV", reason: error_reason(reason)})
+            end
+        end
+    end
+  end
+
+  defp error_reason(%Ecto.Changeset{} = changeset), do: inspect(changeset.errors)
+  defp error_reason(reason), do: inspect(reason)
+
+  defp process_mongo_csv_upload(conn, file_path, collection, email) do
     if File.stat!(file_path).size == 0 do
       conn
       |> put_status(:bad_request)

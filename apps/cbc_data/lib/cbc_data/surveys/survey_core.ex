@@ -57,6 +57,7 @@ defmodule CbcData.Surveys.SiteSurvey do
     ])
     |> validate_inclusion(:date_precision, ~w(exact month year unknown))
     |> validate_number(:survey_year, greater_than_or_equal_to: 1900)
+    |> unique_constraint(:legacy_survey_id)
   end
 end
 
