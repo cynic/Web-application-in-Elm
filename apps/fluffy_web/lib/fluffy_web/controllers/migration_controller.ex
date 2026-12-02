@@ -110,6 +110,7 @@ defmodule FluffyWeb.MigrationController do
 
   defp import_sql_workbook(conn, workbook_path) do
     email = admin_email(conn)
+    credential_id = get_session(conn, :drive_migration_token_id)
 
     cond do
       not File.regular?(workbook_path) ->
@@ -128,7 +129,12 @@ defmodule FluffyWeb.MigrationController do
 
         case Task.Supervisor.start_child(FluffyWeb.MigrationTaskSupervisor, fn ->
                try do
-                 case Import.run(workbook_path, email) do
+                 result =
+                   with {:ok, data} <- Import.run(workbook_path, email) do
+                     {:ok, maybe_import_sql_photos(data, workbook_path, credential_id, email)}
+                   end
+
+                 case result do
                    {:ok, data} ->
                      MigrationJobs.finish(job_id, %{status: :completed, result: data})
 
@@ -156,6 +162,29 @@ defmodule FluffyWeb.MigrationController do
             |> put_flash(:error, "Unable to start migration task.")
             |> redirect(to: ~p"/admin/migration")
         end
+    end
+  end
+
+  defp maybe_import_sql_photos(data, workbook_path, credential_id, email) do
+    if DriveAuth.connected?(credential_id, email) do
+      case HistoricalPhotoImporter.run_sql(workbook_path, credential_id, email) do
+        {:ok, counts} ->
+          Map.put(data, :photos, counts)
+
+        {:error, reason} ->
+          Logger.warning("SQL historical photo import failed: #{inspect(reason)}")
+
+          Map.put(data, :photos, %{
+            linked_records: 0,
+            imported: 0,
+            reused: 0,
+            failed: 0,
+            unresolved: 0,
+            errors: [%{surveyImageId: nil, reason: reason}]
+          })
+      end
+    else
+      data
     end
   end
 

@@ -13,6 +13,7 @@ defmodule CbcData.Files.StoredFile do
     field(:kind, :string, default: "other")
     field(:caption, :string)
     field(:source_path, :string)
+    field(:drive_file_id, :string)
 
     has_many(:attachments, CbcData.Files.Attachment)
 
@@ -31,13 +32,15 @@ defmodule CbcData.Files.StoredFile do
       :storage_key,
       :kind,
       :caption,
-      :source_path
+      :source_path,
+      :drive_file_id
     ])
     |> validate_required([:filename, :byte_size, :sha256, :storage_key, :kind])
     |> validate_number(:byte_size, greater_than_or_equal_to: 0)
     |> validate_length(:sha256, is: 64)
     |> validate_inclusion(:kind, @kinds)
     |> unique_constraint(:storage_key)
+    |> unique_constraint(:drive_file_id)
   end
 end
 

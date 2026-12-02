@@ -260,24 +260,23 @@ instead of GridFS.
 
 ### Checklist
 
-- [ ] Replace GridFS upload calls with `CbcData.Files.store/3`.
-- [ ] Store the Drive file ID and source metadata in `stored_files.metadata` or
-      an equivalent compatibility field.
-- [ ] Resolve existing imports by Drive file ID instead of GridFS ObjectId.
-- [ ] Attach imported files to the correct survey records.
-- [ ] Preserve the existing counts:
+- [x] Replace GridFS upload calls with `CbcData.Files.store/3`.
+- [x] Store the Drive file ID and source metadata in `stored_files`.
+- [x] Resolve existing imports by Drive file ID instead of GridFS ObjectId.
+- [x] Attach imported files to the correct survey records.
+- [x] Preserve the existing counts:
   - linked records
   - imported
   - reused
   - failed
   - unresolved
-- [ ] Mock Google Drive HTTP calls in tests; do not hit the live API.
-- [ ] Add tests for:
+- [x] Mock Google Drive HTTP calls in tests; do not hit the live API.
+- [x] Add tests for:
   - import
   - reuse
   - failure/error reporting
   - missing or duplicate source records
-- [ ] Commit: `Move historical photo import from GridFS to disk storage`
+- [x] Commit: `Move historical photo import from GridFS to disk storage`
 
 **Acceptance:** Historical photos are imported and served from
 `CbcData.Files`; no GridFS is involved.

@@ -52,12 +52,13 @@ defmodule CbcData.Files do
         storage_key: storage_key,
         kind: Keyword.get(opts, :kind, "other"),
         caption: Keyword.get(opts, :caption),
-        source_path: Keyword.get(opts, :source_path)
+        source_path: Keyword.get(opts, :source_path),
+        drive_file_id: Keyword.get(opts, :drive_file_id)
       }
 
       case Repo.get_by(StoredFile, storage_key: storage_key) do
         %StoredFile{} = existing ->
-          {:ok, existing}
+          maybe_update_drive_metadata(existing, attrs, Keyword.get(opts, :audit, %{}))
 
         nil ->
           insert_stored_file(attrs, Keyword.get(opts, :audit, %{}))
@@ -74,6 +75,9 @@ defmodule CbcData.Files do
         {id, ""} -> get(id)
         _ -> nil
       end)
+
+  def get_by_drive_file_id(id) when is_binary(id),
+    do: Repo.get_by(StoredFile, drive_file_id: id)
 
   def read(%StoredFile{storage_key: key}), do: storage_adapter().read(key)
   def read(key) when is_binary(key), do: storage_adapter().read(key)
@@ -167,6 +171,39 @@ defmodule CbcData.Files do
     |> case do
       {:ok, %{stored_file: file}} -> {:ok, file}
       {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  defp maybe_update_drive_metadata(%StoredFile{} = file, attrs, audit) do
+    update_attrs =
+      [:drive_file_id, :caption, :source_path]
+      |> Enum.reduce(%{}, fn key, acc ->
+        value = Map.get(attrs, key)
+
+        if is_nil(value) or Map.get(file, key) == value do
+          acc
+        else
+          Map.put(acc, key, value)
+        end
+      end)
+
+    if update_attrs == %{} do
+      {:ok, file}
+    else
+      Ecto.Multi.new()
+      |> Ecto.Multi.update(:stored_file, StoredFile.changeset(file, update_attrs))
+      |> Audit.multi(
+        :stored_file,
+        audit
+        |> Map.put_new(:source, "web")
+        |> Map.put(:action, "update")
+        |> Map.put(:entity_type, "stored_file")
+      )
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{stored_file: updated}} -> {:ok, updated}
+        {:error, _step, changeset, _changes} -> {:error, changeset}
+      end
     end
   end
 
