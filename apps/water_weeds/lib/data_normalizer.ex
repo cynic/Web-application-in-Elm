@@ -101,14 +101,14 @@ defmodule WaterWeeds.DataNormalizer do
         longitude = Map.get(document, "longitude", Map.get(document, "Longitude"))
 
         with {:ok, lat} <- parse_coordinate(latitude),
-            {:ok, lon} <- parse_coordinate(longitude),
-            :ok <- validate_coordinate_range(lat, lon) do
+             {:ok, lon} <- parse_coordinate(longitude),
+             :ok <- validate_coordinate_range(lat, lon) do
           {:ok,
-          Map.put(
-            document,
-            "geospatialCoordinates",
-            geojson_point(lat, lon)
-          )}
+           Map.put(
+             document,
+             "geospatialCoordinates",
+             geojson_point(lat, lon)
+           )}
         end
 
       true ->
@@ -133,12 +133,10 @@ defmodule WaterWeeds.DataNormalizer do
           document = Map.delete(document, "geospatialCoordinates")
 
           if is_map(existing) and
-            match?(
-              {:ok, %{"geospatialCoordinates" => _}},
-              normalize_location(
-                Map.take(existing, ["geospatialCoordinates"])
-              )
-            ) do
+               match?(
+                 {:ok, %{"geospatialCoordinates" => _}},
+                 normalize_location(Map.take(existing, ["geospatialCoordinates"]))
+               ) do
             Map.drop(document, coordinate_fields)
           else
             document
@@ -193,7 +191,7 @@ defmodule WaterWeeds.DataNormalizer do
   Blank optional IDs are retained as-is. Invalid non-blank IDs
   return a field-specific error.
 
-  MongoDB's _id is never normalised.
+  Legacy Mongo _id values are not part of the SQL schema.
   """
   def normalize_ids(document, collection) when is_map(document) do
     integer_fields =
@@ -236,14 +234,14 @@ defmodule WaterWeeds.DataNormalizer do
     case document["geospatialCoordinates"] do
       %{"type" => "Point", "coordinates" => [lon, lat]} ->
         with {:ok, lat} <- parse_coordinate(lat),
-            {:ok, lon} <- parse_coordinate(lon),
-            :ok <- validate_coordinate_range(lat, lon) do
+             {:ok, lon} <- parse_coordinate(lon),
+             :ok <- validate_coordinate_range(lat, lon) do
           {:ok,
-          Map.put(
-            document,
-            "geospatialCoordinates",
-            geojson_point(lat, lon)
-          )}
+           Map.put(
+             document,
+             "geospatialCoordinates",
+             geojson_point(lat, lon)
+           )}
         end
 
       value when is_binary(value) ->
@@ -256,9 +254,7 @@ defmodule WaterWeeds.DataNormalizer do
           String.starts_with?(value, "{") ->
             case Jason.decode(value) do
               {:ok, decoded} when is_map(decoded) ->
-                normalize_geospatial_value(
-                  Map.put(document, "geospatialCoordinates", decoded)
-                )
+                normalize_geospatial_value(Map.put(document, "geospatialCoordinates", decoded))
 
               _ ->
                 {:error, :invalid_coordinates_json}
@@ -268,14 +264,14 @@ defmodule WaterWeeds.DataNormalizer do
             case String.split(value, ",") do
               [latitude, longitude] ->
                 with {:ok, lat} <- parse_coordinate(latitude),
-                    {:ok, lon} <- parse_coordinate(longitude),
-                    :ok <- validate_coordinate_range(lat, lon) do
+                     {:ok, lon} <- parse_coordinate(longitude),
+                     :ok <- validate_coordinate_range(lat, lon) do
                   {:ok,
-                  Map.put(
-                    document,
-                    "geospatialCoordinates",
-                    geojson_point(lat, lon)
-                  )}
+                   Map.put(
+                     document,
+                     "geospatialCoordinates",
+                     geojson_point(lat, lon)
+                   )}
                 end
 
               _ ->

@@ -35,14 +35,7 @@ defmodule WaterWeeds.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:dns_cluster, "~> 0.1.1"},
-      {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},
-      {:swoosh, "~> 1.5"},
-      {:finch, "~> 0.13"},
-      {:mongodb_driver, "~> 1.6"},
-      {:phoenix_view, "~> 2.0"},
-      {:nimble_csv, "~> 1.2"},
       {:xlsxir, "~> 1.6"}
     ]
   end

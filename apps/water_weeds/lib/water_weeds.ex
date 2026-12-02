@@ -7,11 +7,7 @@ defmodule WaterWeeds.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [
-      # Start a worker by calling: WaterWeeds.Worker.start_link(arg)
-      # {WaterWeeds.Worker, arg}
-      WaterWeeds.MongoDBClient
-    ]
+    children = []
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options

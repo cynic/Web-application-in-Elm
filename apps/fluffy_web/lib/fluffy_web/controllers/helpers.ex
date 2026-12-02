@@ -87,17 +87,6 @@ defmodule FluffyWeb.ControllerHelpers do
   defp csv_value(value), do: to_string(value)
 
   @doc """
-  Converts a MongoDB document's `_id` into a JSON-friendly `id` string.
-  """
-  def normalize_mongo_id(doc) do
-    doc
-    # Add the "id" field with the string version of BSON _id
-    |> Map.put("id", BSON.ObjectId.encode!(doc["_id"]))
-    # Remove the original "_id" field
-    |> Map.delete("_id")
-  end
-
-  @doc """
   Converts an external field name into the camelCase naming used by FluffyWeb.
   """
   defdelegate to_camel_case(key), to: DataNormalizer
@@ -145,7 +134,7 @@ defmodule FluffyWeb.ControllerHelpers do
     and no usable source date remains.
   - {:error, reason} for invalid values.
 
-  The controller must handle :clear_date_dt using MongoDB $unset.
+  The controller must handle :clear_date_dt using SQL update.
   """
   def normalize_date(document) when is_map(document) do
     date_present? = Map.has_key?(document, "date")

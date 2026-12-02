@@ -37,9 +37,6 @@ defmodule WaterWeeds.Migration.Workbook do
 
       {:error, reason} ->
         {:error, {:invalid_workbook, reason}}
-
-      other ->
-        {:error, {:invalid_workbook, other}}
     end
   end
 
@@ -101,8 +98,10 @@ defmodule WaterWeeds.Migration.Workbook do
 
         with {:ok, [sheet_xml, sheet_rels]} <- read_zip_parts(file_path, [member, rel_member]) do
           links = relationship_targets(sheet_rels)
+
           Enum.reduce(xml_tags(sheet_xml, "hyperlink"), %{}, fn tag, acc ->
             attr = xml_attributes(tag)
+
             case {attr["ref"], links[attr["r:id"]]} do
               {"D" <> row, url} when is_binary(url) ->
                 case {Integer.parse(row), drive_file_id(url)} do
@@ -110,7 +109,8 @@ defmodule WaterWeeds.Migration.Workbook do
                   _ -> acc
                 end
 
-              _ -> acc
+              _ ->
+                acc
             end
           end)
         else
@@ -143,21 +143,21 @@ defmodule WaterWeeds.Migration.Workbook do
 
   def drive_file_id(_), do: :error
 
-  def drive_file_id(_), do: :error
-
   defp read_zip_parts(file_path, members) do
     options = [:memory, {:file_list, Enum.map(members, &String.to_charlist/1)}]
 
     case :zip.extract(String.to_charlist(file_path), options) do
       {:ok, parts} ->
         found = Map.new(parts, fn {name, data} -> {List.to_string(name), data} end)
+
         if Enum.all?(members, &Map.has_key?(found, &1)) do
           {:ok, Enum.map(members, &Map.fetch!(found, &1))}
         else
           {:error, :missing_zip_member}
         end
 
-      error -> error
+      error ->
+        error
     end
   end
 

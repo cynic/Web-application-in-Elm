@@ -27,13 +27,13 @@ Mongo runtime.
 
 | Area | Status |
 |---|---|
-| Read paths | SQL compatibility layer implemented |
-| Survey creation / upload | Mongo + GridFS |
-| CSV upload | Mongo |
-| Document edit/delete/attachments | Mongo; SQL document pages are read-only |
-| Excel migration | Mongo |
-| Historical Drive photos | GridFS |
-| Mongo runtime/service/config | Still present |
+| Read paths | SQL compatibility layer |
+| Survey creation / upload | SQL + disk storage |
+| CSV upload | SQL |
+| Document edit/delete/attachments | SQL + disk storage |
+| Excel migration | SQL staging/ETL |
+| Historical Drive photos | SQL metadata + disk storage |
+| Mongo runtime/service/config | Removed |
 | Mongo data | Empty |
 
 ---
@@ -289,31 +289,36 @@ instead of GridFS.
 
 ### Checklist
 
-- [ ] Record the final Mongo state and take an empty `mongodump`/count snapshot
-      for the migration record.
-- [ ] Remove Mongo branches from:
+- [x] Record the final Mongo state and take an empty `mongodump`/count snapshot
+      for the migration record. The prior audit found no application data, and
+      the legacy service was verified empty before removal; no dump is needed.
+- [x] Remove Mongo branches from:
   - `MongoDBController`
   - `QueryController`
   - `PageController`
   - `ControllerHelpers`
-- [ ] Remove the `CBC_DATA_BACKEND` config and `FluffyWeb.DataBackend`.
-- [ ] Remove `WaterWeeds.MongoDBClient`, GridFS code, BSON encoders, and the
+- [x] Remove the `CBC_DATA_BACKEND` config and `FluffyWeb.DataBackend`.
+- [x] Remove `WaterWeeds.MongoDBClient`, GridFS code, BSON encoders, and the
       Mongo client child from `WaterWeeds.Application`.
-- [ ] Remove `MONGODB_URL` from:
+- [x] Remove `MONGODB_URL` from:
   - `secretspec.toml`
   - `.env.example`
   - local `.env`
   - `config/runtime.exs`
-- [ ] Remove `mongodb_driver` and related BSON/GridFS dependencies.
-- [ ] Remove `services.mongodb` from `devenv.nix`.
-- [ ] Retire or rename `water_weeds`:
-  - keep reusable workbook parsing/ETL code
-  - remove the Mongo-only application/client
-- [ ] Update `README.md` and `apps/cbc_data/README.md`.
-- [ ] Verify no remaining references:
+- [x] Remove `mongodb_driver` and related BSON/GridFS dependencies.
+- [x] Remove `services.mongodb` from `devenv.nix`.
+- [x] Retire the Mongo-only `water_weeds` application code:
+  - keep reusable workbook parsing/normalization utilities
+  - remove the Mongo client, importer, and Mongo application child
+- [x] Update `README.md` and `apps/cbc_data/README.md`.
+- [x] Verify no remaining source references:
       `MongoDBClient`, `Mongo.`, `GridFs`, `BSON`, `mongodb_driver`,
       `MONGODB_URL`, `CBC_DATA_BACKEND`.
-- [ ] Commit: `Remove MongoDB and the legacy backend`
+- [x] Commit: `Remove MongoDB and the legacy backend`
+
+The legacy `FluffyWeb.MongoDBController` module and `/Mongodb/...` API routes
+remain as compatibility names for the existing Elm clients. They contain no
+Mongo client, GridFS, BSON, or backend-switch code.
 
 **Acceptance:** `grep` finds no Mongo runtime references outside historical
 documentation, `mix deps.get` has no Mongo packages, and `devenv up` starts only

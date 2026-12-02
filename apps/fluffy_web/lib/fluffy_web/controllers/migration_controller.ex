@@ -3,7 +3,6 @@ defmodule FluffyWeb.MigrationController do
 
   alias CbcData.Import
   alias FluffyWeb.{DriveAuth, HistoricalPhotoImporter, MigrationJobs}
-  alias WaterWeeds.Migration.Importer, as: MongoImporter
   require Logger
 
   def index(conn, _params) do
@@ -100,13 +99,7 @@ defmodule FluffyWeb.MigrationController do
     end
   end
 
-  defp import_workbook(conn, workbook_path) do
-    if FluffyWeb.DataBackend.sql?() do
-      import_sql_workbook(conn, workbook_path)
-    else
-      import_mongo_workbook(conn, workbook_path)
-    end
-  end
+  defp import_workbook(conn, workbook_path), do: import_sql_workbook(conn, workbook_path)
 
   defp import_sql_workbook(conn, workbook_path) do
     email = admin_email(conn)
@@ -188,70 +181,6 @@ defmodule FluffyWeb.MigrationController do
     end
   end
 
-  defp import_mongo_workbook(conn, workbook_path) do
-    email = admin_email(conn)
-    credential_id = get_session(conn, :drive_migration_token_id)
-
-    cond do
-      not File.regular?(workbook_path) ->
-        conn
-        |> delete_session(:migration_workbook_path)
-        |> delete_session(:migration_workbook_name)
-        |> put_flash(
-          :error,
-          "The validated workbook is no longer available. Please upload it again."
-        )
-        |> redirect(to: ~p"/admin/migration")
-
-      not DriveAuth.connected?(credential_id, email) ->
-        conn
-        |> put_flash(:error, "Connect your Google Drive account before starting CBC migration.")
-        |> redirect(to: ~p"/admin/migration/review")
-
-      true ->
-        filename = get_session(conn, :migration_workbook_name) || "CBC workbook"
-        job_id = MigrationJobs.create(email, filename)
-
-        case Task.Supervisor.start_child(FluffyWeb.MigrationTaskSupervisor, fn ->
-               try do
-                 result =
-                   with {:ok, base} <- MongoImporter.import(workbook_path),
-                        {:ok, photo_counts} <-
-                          HistoricalPhotoImporter.run(workbook_path, credential_id, email) do
-                     {:ok, Map.put(base, :photos, photo_counts)}
-                   end
-
-                 case result do
-                   {:ok, data} ->
-                     MigrationJobs.finish(job_id, %{status: :completed, result: data})
-
-                   {:error, reason} ->
-                     MigrationJobs.finish(job_id, %{status: :failed, reason: reason})
-                 end
-               rescue
-                 exception ->
-                   Logger.error("CBC migration job failed: #{Exception.message(exception)}")
-                   MigrationJobs.finish(job_id, %{status: :failed, reason: :unexpected_error})
-               after
-                 File.rm(workbook_path)
-               end
-             end) do
-          {:ok, _pid} ->
-            conn
-            |> delete_session(:migration_workbook_path)
-            |> delete_session(:migration_workbook_name)
-            |> redirect(to: ~p"/admin/migration/jobs/#{job_id}")
-
-          {:error, _reason} ->
-            File.rm(workbook_path)
-
-            conn
-            |> put_flash(:error, "Unable to start migration task.")
-            |> redirect(to: ~p"/admin/migration")
-        end
-    end
-  end
-
   defp validate_workbook(conn, upload) do
     with {:ok, stored_path} <- store_workbook(upload),
          {:ok, validation} <- validate_path(stored_path) do
@@ -316,13 +245,7 @@ defmodule FluffyWeb.MigrationController do
     "Workbook validation failed: #{inspect(reason)}"
   end
 
-  defp validate_path(path) do
-    if FluffyWeb.DataBackend.sql?() do
-      Import.validate(path)
-    else
-      MongoImporter.validate(path)
-    end
-  end
+  defp validate_path(path), do: Import.validate(path)
 
   defp admin_email(conn) do
     profile = get_session(conn, :profile) || %{}
@@ -331,7 +254,7 @@ defmodule FluffyWeb.MigrationController do
 
   defp auth_assigns(conn) do
     [
-      sql?: FluffyWeb.DataBackend.sql?(),
+      sql?: true,
       drive_connected:
         DriveAuth.connected?(get_session(conn, :drive_migration_token_id), admin_email(conn)),
       profile: get_session(conn, :profile),

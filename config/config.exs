@@ -10,8 +10,6 @@
 import Config
 
 # Configure Mix tasks and generators
-# config :water_weeds,
-#   ecto_repos: [WaterWeeds.Repo]
 
 # Configures the mailer
 #
@@ -20,17 +18,12 @@ import Config
 #
 # For production it's recommended to configure a different adapter
 # at the `config/runtime.exs`.
-config :water_weeds, WaterWeeds.Mailer, adapter: Swoosh.Adapters.Local
-
 config :fluffy_web,
   # ecto_repos: [Fluffy.Repo],
   generators: [context_app: :fluffy]
 
 config :cbc_data,
-  ecto_repos: [CbcData.Repo],
-  # Production remains on Mongo until the ETL has been validated. Dev and
-  # test use the SQL compatibility layer.
-  backend: :mongo
+  ecto_repos: [CbcData.Repo]
 
 config :geo_postgis, json_library: Jason
 

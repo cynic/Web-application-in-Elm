@@ -1,8 +1,5 @@
 import Config
 
-config :cbc_data,
-  backend: :sql
-
 config :cbc_data, CbcData.Repo,
   url: System.get_env("DATABASE_URL") || "postgres://localhost:5433/cbc_dev",
   pool_size: 10,

@@ -4,23 +4,6 @@ if Code.ensure_loaded?(Dotenvy) and File.exists?(".env") do
   Dotenvy.source!(".env")
 end
 
-mongodb_url =
-  System.get_env("MONGODB_URL") ||
-    raise """
-    environment variable MONGODB_URL is missing.
-    """
-
-# Configure MongoDB connection
-config :water_weeds, :mongodb_driver,
-  url: mongodb_url,
-  pool_size: 5
-
-case System.get_env("CBC_DATA_BACKEND") do
-  "sql" -> config :cbc_data, backend: :sql
-  "mongo" -> config :cbc_data, backend: :mongo
-  _ -> :ok
-end
-
 # Sensitive values stay out of compile-time configuration.
 config :ueberauth_oidcc, :providers,
   google: [
@@ -121,24 +104,6 @@ if config_env() == :prod do
   #
   # Check `Plug.SSL` for all available options in `force_ssl`.
 
-  # ## Configuring the mailer
-  #
-  # In production you need to configure the mailer to use a different adapter.
-  # Also, you may need to configure the Swoosh API client of your choice if you
-  # are not using SMTP. Here is an example of the configuration:
-  #
-  #     config :water_weeds, WaterWeeds.Mailer,
-  #       adapter: Swoosh.Adapters.Mailgun,
-  #       api_key: System.get_env("MAILGUN_API_KEY"),
-  #       domain: System.get_env("MAILGUN_DOMAIN")
-  #
-  # For this example you need include a HTTP client required by Swoosh API client.
-  # Swoosh supports Hackney and Finch out of the box:
-  #
-  #     config :swoosh, :api_client, Swoosh.ApiClient.Hackney
-  #
-  # See https://hexdocs.pm/swoosh/Swoosh.html#module-installation for details.
-
   config :sentry,
     dsn: System.get_env("SENTRY_DSN"),
     environment_name: config_env(),
@@ -152,6 +117,4 @@ if config_env() == :prod do
     port: String.to_integer(System.get_env("SMTP_PORT") || "587"),
     tls: :always,
     auth: :always
-
-  config :fluffy, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 end

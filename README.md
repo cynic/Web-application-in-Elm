@@ -1,15 +1,13 @@
 # CBC Data Portal
 
-Phoenix/Elixir application that serves precompiled Elm applications, with a
-PostgreSQL/Ecto data layer being introduced alongside the legacy MongoDB data
-layer during the transition.
+Phoenix/Elixir application that serves precompiled Elm applications, backed by
+PostgreSQL, PostGIS, Ecto, and disk-backed files.
 
 ## Development environment
 
 The environment is provided by [devenv](https://devenv.sh/) and includes:
 
 - PostgreSQL 18 with PostGIS on port 5433
-- MongoDB on port 27017 (legacy application only; to be removed)
 - Elixir 1.20.5 on Erlang/OTP 28
 - Phoenix 1.8.17
 - Node.js 26 (LTS)
@@ -25,18 +23,14 @@ devenv shell
 mix deps.get
 mix assets.setup
 mix assets.build
+secretspec run -- mix ecto.setup -r CbcData.Repo
 devenv up
 ```
 
-The `mix setup` alias will become the one-step command once the Ecto
-application exists; for now the explicit commands above avoid the
-not-yet-configured Ecto repo in `water_weeds`.
+`devenv up` starts PostgreSQL and Phoenix. The application is then available at
+<http://localhost:4000>.
 
-`devenv up` starts PostgreSQL, MongoDB, and Phoenix. The application is then
-available at <http://localhost:4000>.
-
-PostgreSQL and MongoDB must be running before `mix test`, because the legacy
-application still starts its MongoDB client. Start them in the background with
+PostgreSQL must be running before `mix test`. Start it in the background with
 `devenv up -d`, or run `devenv up` in another terminal.
 
 The local OAuth callback is `http://localhost:4000/auth/google/callback`.
@@ -68,9 +62,10 @@ secretspec run -- mix ecto.setup -r CbcData.Repo
 See `apps/cbc_data/README.md` for the schema, temporal geography, audit, and
 file-storage notes.
 
-Development and test now read through the SQL compatibility layer. To fall back
-to the legacy Mongo collections for a session:
+### Application areas
 
-```sh
-CBC_DATA_BACKEND=mongo devenv up
-```
+- `/uploadpage` links to the data-entry forms and CSV upload
+- `/uploading` provides the site inspection, survey, WH, release, and site forms
+- `/surveys` and `/combined` show survey records
+- `/records` shows reference collections
+- `/admin/migration` imports the CBC workbook

@@ -10,7 +10,6 @@ config :cbc_data, CbcData.Repo,
   types: CbcData.PostgresTypes
 
 config :cbc_data,
-  backend: :sql,
   storage_root: Path.expand("../tmp/test_uploads", __DIR__)
 
 # Do not start OIDC discovery workers during tests. The callback logic is

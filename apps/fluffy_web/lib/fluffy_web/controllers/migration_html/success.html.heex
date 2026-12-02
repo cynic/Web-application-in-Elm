@@ -41,8 +41,8 @@
     <div class="migration-status">
       <h2>Historical photographs</h2>
       <p>Drive-linked records: <%= @result.photos.linked_records %></p>
-      <p>New GridFS uploads: <%= @result.photos.imported %></p>
-      <p>Existing GridFS files reused: <%= @result.photos.reused %></p>
+      <p>New disk files: <%= @result.photos.imported %></p>
+      <p>Existing disk files reused: <%= @result.photos.reused %></p>
       <p>Windows paths or unresolved references: <%= @result.photos.unresolved %></p>
       <p>Download or storage failures: <%= @result.photos.failed %></p>
       <%= if @result.photos.errors != [] do %>
